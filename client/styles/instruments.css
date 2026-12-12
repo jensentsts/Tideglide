@@ -1,0 +1,39 @@
+#tideglide .hud{--dial-width:clamp(121px,min(19cqw,33cqh),255px);--floor-inset:var(--hudpad)}
+#tideglide .hud .mapbox,#tideglide[data-touch=yes] .hud .mapbox{top:var(--hudpad);bottom:auto;background:linear-gradient(125deg,#142e36f2,#193c45df);border:1px solid #adcfc297;box-shadow:none}
+#tideglide .hud .positionChip{top:auto;bottom:var(--floor-inset);--live-metal:#f0e6c9;--live-shade:#617a70;border-left:3px solid var(--live-metal);border-bottom-color:var(--live-shade);padding:6px 11px 6px 8px}
+#tideglide .positionChip[data-rank="1"]{--live-metal:#ffce72;--live-shade:#a17546}#tideglide .positionChip[data-rank="2"]{--live-metal:#d3eaf1;--live-shade:#728e9a}#tideglide .positionChip[data-rank="3"]{--live-metal:#f2ad7d;--live-shade:#98684a}
+#tideglide .positionChip .rankValue{color:var(--live-metal);font-size:clamp(43px,min(6.5cqw,10cqh),105px);text-shadow:2px 3px #192f35,3px 4px var(--live-shade)}
+#tideglide .positionChip .liveMedal{display:none;align-self:center;width:clamp(18px,2.1cqw,33px);margin-right:2px}
+#tideglide .liveMedal .medalArt{position:static;display:none;width:100%;height:auto;animation:none}
+#tideglide .positionChip:is([data-rank="1"],[data-rank="2"],[data-rank="3"]) .liveMedal,#tideglide .positionChip[data-rank="1"] .liveMedal svg:nth-child(1),#tideglide .positionChip[data-rank="2"] .liveMedal svg:nth-child(2),#tideglide .positionChip[data-rank="3"] .liveMedal svg:nth-child(3){display:block}
+#tideglide .hud .timechip{padding:6px 8px 7px 13px;gap:10px;align-items:center;background:linear-gradient(110deg,#183841ad,#1b3b448a 65%,#16323c54);border:1px solid #d0e9d45e;border-top:2px solid #b7d8c4;box-shadow:none}
+#tideglide .timechip .timer{display:block;font:italic 850 clamp(25px,min(3.8cqw,6.8cqh),66px)/.98 Bahnschrift,Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.04em;color:#fff6de;text-shadow:1px 2px 3px #102b35}
+#tideglide .timechip .timelabel{color:#e0edda;font-size:clamp(10px,.87cqw,14px);text-shadow:0 1px #18353a}
+#tideglide .timechip[data-urgent=yes] .timer{color:#ffd394}#tideglide .timechip .pausekey{border:1px solid #dbe7cd64;border-radius:50%;width:28px;height:28px;padding:0;background:#18383b70;font:800 15px/1 Arial,sans-serif}
+@supports (backdrop-filter:blur(2px)){#tideglide:not([data-glass=matte]) .hud .timechip{backdrop-filter:blur(4px);background:linear-gradient(110deg,#17364099,#19394255)}}
+@media(prefers-reduced-transparency:reduce){#tideglide .hud .timechip{backdrop-filter:none!important;background:#1c3b42!important}}
+#tideglide .hud .gauges{position:absolute;right:var(--hudpad);bottom:var(--floor-inset);width:var(--dial-width);min-width:0;padding:0;background:none;border:0;box-shadow:none}
+#tideglide .raceDial{display:block;width:100%;height:auto;overflow:visible;font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif}
+#tideglide .dialTick{font-size:9px;font-weight:750;fill:#e0e9d7;text-anchor:middle;dominant-baseline:central}
+#tideglide .raceDial .speed{font:italic 850 46px/1 Bahnschrift,Arial,sans-serif;font-variant-numeric:tabular-nums;fill:#fff1d2;letter-spacing:-2px}
+#tideglide .dialUnit{font:750 10px Bahnschrift,Arial,sans-serif;fill:#bad6c7;letter-spacing:1px}
+#tideglide .gauges[data-firing=yes] .speed{fill:#ffda8c}#tideglide .gauges[data-firing=yes] .speedArc{stroke:#ffc774}#tideglide .raceDial .boostname{font-size:11px;fill:#b7d7c5}#tideglide .raceDial .energy{font-size:14px;font-weight:850;fill:#b1f1cf}
+#tideglide .timingStack{position:absolute;top:var(--hudpad);right:var(--hudpad);display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+#tideglide .hud .timingStack .chip{position:relative;inset:auto}#tideglide .timingStack .timechip{order:-1}
+#tideglide .hud .itemkey,#tideglide[data-touch=yes] .hud .itemkey{--socket:clamp(58px,min(7.6cqw,15cqh),96px);position:absolute;left:var(--hudpad);right:auto;bottom:var(--floor-inset);display:flex;align-items:flex-end;gap:4px;background:none;border:0;padding:0;color:var(--paper);pointer-events:auto;touch-action:manipulation}
+#tideglide .hud .itemkey:disabled{opacity:1;pointer-events:none}
+#tideglide .itemSlot{position:relative;display:grid;place-items:center;width:var(--socket);height:calc(var(--socket)*.90);border-radius:13px 3px 13px 3px;background:linear-gradient(130deg,#1b3943ec,#1b323aca);border:1px solid #bddaca91;box-shadow:inset 0 -3px #7bada0,0 2px 6px #19374059}
+#tideglide .reserveSlot{width:calc(var(--socket)*.65);height:calc(var(--socket)*.60);border-radius:9px 2px 9px 2px;background:#213a41bc;box-shadow:inset 0 -2px #718e82}
+#tideglide .itemSlot:before{content:'';width:23%;height:6%;transform:skewX(-26deg);background:#a1bcb16b}
+#tideglide .itemSlot[data-filled=yes]:before{opacity:0}#tideglide .slotGlyph{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:1}
+#tideglide .slotGlyph svg{width:67%;height:73%;overflow:visible;filter:drop-shadow(1px 2px 0 #112e38)}#tideglide .primarySlot{z-index:1}
+#tideglide .primarySlot kbd{position:absolute;z-index:2;bottom:1px;left:4px;padding:0 3px;border:0;background:#203a41;color:#cad8cc;font:700 10px/1.2 Bahnschrift,sans-serif}
+#tideglide .itemSlot[data-pulse=yes]{border-color:var(--prize);box-shadow:inset 0 -3px var(--prize),0 0 12px var(--prize)}
+#tideglide .itemkey:not(:disabled):active .primarySlot{background:#395653}
+
+#tideglide[data-touch=yes] .hud{--floor-inset:53px}
+@container (max-width:520px){#tideglide .hud .positionChip{column-gap:5px}#tideglide .hud .lapBanner{top:calc(var(--hudpad) + 141px)}#tideglide .hud .timechip{gap:6px;padding:5px 6px 6px 9px}}
+@media(prefers-reduced-motion:reduce){#tideglide *,#tideglide *:before,#tideglide *:after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important}}
+
+.reverseGear{display:none;fill:#ffc77f}
+[data-reverse="yes"] .reverseGear{display:inline}

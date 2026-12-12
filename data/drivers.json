@@ -1,0 +1,18 @@
+[
+  {"id":"volta","name":"逐电","level":"legend","paint":"#30283e","trim":"#f6cc69","helmet":"aero","mark":"bolt"},
+  {"id":"paper-kite","name":"纸鸢","level":"rookie","crew":1,"paint":"#e4bc75","trim":"#fff2c4","helmet":"open","mark":"bolt"},
+  {"id":"sea-lark","name":"海雀","level":"pro","crew":1,"paint":"#538c9b","trim":"#f4d582","helmet":"rally","mark":"wing"},
+  {"id":"polaris","name":"北辰","level":"ace","crew":1,"paint":"#223b59","trim":"#f0b65a","helmet":"race","mark":"star"},
+  {"id":"bean","name":"阿豆","level":"rookie","crew":2,"paint":"#e9a477","trim":"#7d5145","helmet":"open","mark":"ring"},
+  {"id":"flying-fish","name":"飞鱼","level":"pro","crew":2,"paint":"#2f9d94","trim":"#f9e4a5","helmet":"race","mark":"fin"},
+  {"id":"night-tide","name":"夜潮","level":"ace","crew":2,"paint":"#4c4473","trim":"#a8e2db","helmet":"aero","mark":"wave"},
+  {"id":"sprout","name":"青苗","level":"rookie","crew":3,"paint":"#90a86b","trim":"#f3e498","helmet":"trail","mark":"leaf"},
+  {"id":"gull","name":"银鸥","level":"pro","crew":3,"paint":"#a4b7c4","trim":"#e9f0df","helmet":"aero","mark":"wing"},
+  {"id":"red-kite","name":"赤鸢","level":"ace","crew":3,"paint":"#ac4942","trim":"#f4cd80","helmet":"rally","mark":"bolt"},
+  {"id":"pebble","name":"石子","level":"rookie","crew":4,"paint":"#ba896a","trim":"#eae0b9","helmet":"rally","mark":"ring"},
+  {"id":"swift","name":"雨燕","level":"pro","crew":4,"paint":"#456f9c","trim":"#e5c9df","helmet":"aero","mark":"fin"},
+  {"id":"snow-leopard","name":"雪豹","level":"ace","crew":4,"paint":"#e1dfcc","trim":"#505a72","helmet":"trail","mark":"bolt"},
+  {"id":"tangerine","name":"小橘","level":"rookie","crew":5,"paint":"#cd8354","trim":"#eae4a5","helmet":"trail","mark":"leaf"},
+  {"id":"grey-shark","name":"灰鲨","level":"pro","crew":5,"paint":"#667d85","trim":"#f6ad83","helmet":"race","mark":"teeth"},
+  {"id":"marlin","name":"旗鱼","level":"ace","crew":5,"paint":"#287890","trim":"#d7f3b1","helmet":"aero","mark":"wave"}
+]

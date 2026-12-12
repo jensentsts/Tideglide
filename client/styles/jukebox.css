@@ -1,0 +1,83 @@
+#tideglide .tools .songTool{display:inline-flex;width:auto;align-items:center;justify-content:center;gap:4px;padding-inline:8px;font-weight:750}
+#tideglide .tools .tool{white-space:nowrap;flex:none}
+#tideglide .tools .songTool:hover,#tideglide .tools .filmTool:hover{border-color:var(--mint);color:var(--mint)}
+#tideglide .overlay[data-screen=help] .sheet[data-panel=jukebox]{width:min(816px,100%);height:min(542px,100%);min-height:0}
+#tideglide .overlay:has(.sheet[data-panel=jukebox]){grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+#tideglide .sheet[data-panel=jukebox] .closeRoom{margin-left:0}
+#tideglide .songFollow{display:flex;align-items:center;gap:6px;margin-left:auto;min-height:32px;padding:4px 11px;font-size:13px;font-weight:700;color:#e6e6d1;border:1px solid #79948b;border-radius:3px}
+#tideglide .songFollow[aria-pressed=true]{color:#163439;background:var(--mint);border-color:var(--mint)}
+#tideglide .jukeboxBody{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);flex:1;min-height:0;background:#112b33}
+#tideglide .songPlayer{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,1.7cqh,17px);min-height:0;min-width:0;padding:clamp(12px,2.8cqh,25px) clamp(14px,2.45cqw,26px);background:linear-gradient(150deg,#31565a,#193b43 60%,#143038);border-right:1px solid #8bb0a352}
+#tideglide .songCover{flex:1 1 auto;min-height:0;width:100%;max-height:201px;overflow:hidden;border-radius:3px 13px 3px 3px;box-shadow:0 5px 17px #091f266b;background:#25444a}
+#tideglide .songCover svg{display:block;width:100%;height:100%}
+#tideglide .songInfo{text-align:center;line-height:1.25}
+#tideglide .songInfo small{color:var(--mint);font-weight:700;font-size:12px;letter-spacing:.14em}
+#tideglide .songInfo h3{font-size:clamp(22px,3.1cqw,30px);font-weight:900;letter-spacing:.03em;margin:4px 0}
+#tideglide .songInfo span,#tideglide .songCourse{font-size:13px;color:#bbd1c7}
+#tideglide .songProgress,#tideglide .songVolume{width:100%;display:flex;align-items:center;gap:12px;font:600 13px Bahnschrift,Arial,sans-serif;font-variant-numeric:tabular-nums;color:#c6dcd0}
+#tideglide .songProgress i{flex:1;background:#54756f;height:3px}
+#tideglide .songProgress b{display:block;width:100%;height:100%;transform-origin:left;background:var(--mint)}
+#tideglide .songVolume input{margin:0;min-width:0;flex:1}
+#tideglide .songVolume output{min-width:36px;text-align:right}
+#tideglide .songControls{display:flex;gap:20px;align-items:center}
+#tideglide .songControls button{display:grid;place-items:center;width:40px;height:40px;padding:0;font-size:18px;border-radius:50%}
+#tideglide .songControls button:hover{background:#b4e1d421}
+#tideglide .songControls [data-juke=play]{width:50px;height:50px;background:#ffa26c;color:#153337;box-shadow:0 3px 0 #ac573c}
+#tideglide .songList{display:grid;grid-auto-rows:minmax(39px,1fr);min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#71998b #18353c;padding:6px 10px}
+#tideglide .songList button{display:grid;grid-template-columns:26px minmax(0,1fr) minmax(6em,.77fr) 36px;gap:8px;align-items:center;border-bottom:1px solid #87ab9e30;border-left:3px solid transparent;padding:0 clamp(6px,1.3cqw,16px);text-align:left;white-space:nowrap;font-size:15px}
+#tideglide .songIndex,#tideglide .songTime{color:#9cbbb4;font:500 13px Bahnschrift,Arial,sans-serif;font-variant-numeric:tabular-nums}
+#tideglide .songTime{text-align:right}
+#tideglide .songList button:hover{background:#24444a}
+#tideglide .songList button[aria-pressed=true]{border-left-color:#ffa268;background:linear-gradient(100deg,#3c615a,#254648);color:#fff4d6}
+#tideglide .songList button[aria-pressed=true] .songIndex{color:#ffb882;font-weight:bold}
+#tideglide .songList button:focus-visible{outline-offset:-2px}
+@container (max-width:640px){
+ #tideglide .overlay[data-screen=help] .sheet[data-panel=jukebox]{height:min(640px,100%)}
+ #tideglide .jukeboxBody{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+ #tideglide .songPlayer{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:7px 12px;padding:12px 15px;border-bottom:1px solid #81a19478}
+ #tideglide .songCover{height:76px}
+ #tideglide .songInfo{text-align:left}
+ #tideglide .songInfo h3{font-size:19px}
+ #tideglide .songInfo span,#tideglide .songInfo small{font-size:11px}
+ #tideglide .songProgress{display:none}
+ #tideglide .songVolume{grid-column:1/-1}
+ #tideglide .songControls{gap:3px}
+ #tideglide .songControls button{width:32px;height:36px;font-size:14px}
+ #tideglide .songControls [data-juke=play]{width:38px;height:38px}
+ #tideglide .songList button{font-size:14px}
+}
+@container (max-width:475px){
+ #tideglide .mast{padding-inline:9px}
+ #tideglide .mast .wordmark{width:clamp(74px,24cqw,112px)}
+ #tideglide .tools{gap:3px}
+ #tideglide .tools .tool{padding:4px;font-size:13px}
+ #tideglide .tools .filmTool,#tideglide .tools .songTool{padding-inline:5px;gap:3px}
+ #tideglide .songPlayer{grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:9px 13px}
+ #tideglide .songCover{display:none}
+}
+@container (max-width:414px){
+ #tideglide .tools .filmTool svg,#tideglide .tools .songTool svg{display:none}
+ #tideglide .tools .tool{width:29px;height:30px}
+ #tideglide .tools .filmTool,#tideglide .tools .songTool{width:auto}
+}
+@container (max-width:355px){
+ #tideglide .mast{padding-inline:5px}
+ #tideglide .mast .wordmark{width:65px}
+ #tideglide .tools{gap:2px}
+ #tideglide .songList button{padding-inline:4px;gap:4px;grid-template-columns:20px 1fr 72px 32px;font-size:13px}
+ #tideglide .songCourse{font-size:12px}
+}
+@container (max-height:425px){
+ #tideglide .songPlayer{gap:5px;padding-block:6px}
+ #tideglide .songInfo h3{font-size:20px;margin:1px 0}
+ #tideglide .songControls [data-juke=play]{width:36px;height:36px;font-size:14px}
+ #tideglide .songControls button{height:34px}
+}
+@container (max-height:320px){
+ #tideglide .songCover{display:none}
+}
+@container (max-height:425px) and (max-width:640px){
+ #tideglide .songCover{display:none}
+ #tideglide .songPlayer{grid-template-columns:minmax(0,1fr) auto}
+ #tideglide .songInfo span{display:none}
+}

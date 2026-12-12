@@ -1,0 +1,30 @@
+#tideglide .interactionRack{
+ --disc:clamp(46px,5.5cqh,66px);position:absolute;right:var(--hudpad);top:50%;transform:translateY(-50%);
+ display:flex;flex-direction:column;align-items:flex-end;gap:5px;max-height:37cqh;max-width:46cqw;
+ padding:4px 4px 4px 9px;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;pointer-events:auto
+}
+#tideglide .interactionRack::-webkit-scrollbar{display:none}
+#tideglide .interactionButton{
+ position:relative;isolation:isolate;flex:0 0 auto;align-self:flex-end;
+ width:var(--disc);height:var(--disc);padding:0;margin-inline-start:clamp(86px,11cqw,145px);
+ display:grid;place-items:center;border:1px solid #b7dcceaa;border-radius:50%;
+ background:linear-gradient(140deg,#304e54f5,#142f38ed 82%);color:#cce3d4;
+ box-shadow:0 2px 8px #0b1f273a;touch-action:manipulation;cursor:pointer;
+ transition:border-color .14s,background-color .14s,scale .14s
+}
+#tideglide .interactionButton::before{content:"";position:absolute;inset:3px;border:2px solid transparent;border-right-color:currentColor;border-bottom-color:currentColor;border-radius:50%;rotate:-23deg;opacity:.42}
+#tideglide .actionDisc{display:grid;place-items:center;width:52%;height:52%;position:relative;z-index:1}
+#tideglide .actionDisc svg{width:100%;height:100%}
+#tideglide .actionCaption{position:absolute;right:calc(100% - 8px);z-index:-1;padding:5px 15px 5px 12px;white-space:nowrap;color:#ecf1d9;background:linear-gradient(95deg,#19363bbf,#122e39f0);clip-path:polygon(8px 0,100% 0,100% 100%,0 100%);font:750 clamp(12px,1.6cqh,16px)/1.2 system-ui,sans-serif}
+#tideglide .interactionButton kbd{position:absolute;right:-2px;bottom:0;z-index:2;display:none;min-width:17px;padding:1px 3px;border:1px solid #dce6cd;border-radius:3px;background:#253f47;color:#fff1c6;font:800 11px/1.1 Consolas,monospace;text-align:center}
+#tideglide .interactionButton[aria-current=true]{border:2px solid #fff1c9;color:#17383d;background:linear-gradient(130deg,#ffdaa0,#efa66d 70%,#d78457);box-shadow:0 0 0 2px #263f46,0 4px 12px #142d3955}
+#tideglide .interactionButton[aria-current=true]::before{opacity:.64}
+#tideglide .interactionButton[aria-current=true] .actionCaption{color:#fff0d0;border-bottom:2px solid #edab75}
+#tideglide .interactionButton[aria-current=true] kbd{display:block}
+#tideglide .interactionButton:focus-visible{outline:2px solid #d3fae8;outline-offset:2px}
+#tideglide .interactionButton:active{scale:.93}
+@media(hover:hover){#tideglide .interactionButton:hover{border-color:#fff0cc;color:#fff0cc}#tideglide .interactionButton[aria-current=true]:hover{color:#18363a}}
+@media(prefers-reduced-motion:no-preference){#tideglide .interactionButton{animation:tgActionIn .18s ease-out both}@keyframes tgActionIn{from{opacity:0;transform:translateX(7px)}to{opacity:1;transform:translateX(0)}}}
+@container(max-height:470px){#tideglide .interactionRack{top:51%;--disc:44px;max-height:29cqh}}
+
+#tideglide .interactionRack[data-multiple=true] .interactionButton[aria-current=true] .actionCaption::before{content:"";display:inline-block;vertical-align:-.12em;width:1.1em;height:1.1em;margin-right:.25em;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23b0dfca' stroke-width='1.5' stroke-linecap='round'%3E%3Crect x='3' y='2.5' width='9' height='15' rx='4.5'/%3E%3Cpath d='M7.5 5v3m6.5-1.5 2-2 2 2m-4 7 2 2 2-2'/%3E%3C/svg%3E")}

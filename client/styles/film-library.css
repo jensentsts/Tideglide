@@ -1,0 +1,25 @@
+#tideglide .filmArchive{position:absolute;inset:0;z-index:4;isolation:isolate;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;background:#19373e;color:#fff4d9;--margin:clamp(18px,5cqw,96px);font-family:Bahnschrift,"Microsoft YaHei UI",system-ui,sans-serif}
+#tideglide .archiveArt,#tideglide .archiveArt svg,#tideglide .archiveArt:after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#tideglide .archiveArt{z-index:-1;overflow:hidden}#tideglide .archiveArt:after{content:"";background:linear-gradient(90deg,#102b35c9,transparent 74%),linear-gradient(0deg,#102c38e8,transparent 58%,#102a37aa)}
+#tideglide .archiveMast{display:flex;align-items:center;justify-content:space-between;padding:max(14px,3.3cqh) var(--margin);position:relative}
+#tideglide .archiveMast:after{content:"";position:absolute;bottom:0;left:var(--margin);right:var(--margin);height:1px;background:linear-gradient(90deg,#fff3d8ad,#fff3d835)}
+#tideglide .archiveMast .wordmark{width:clamp(100px,10cqw,165px)}
+#tideglide .archiveMast button{display:flex;align-items:center;gap:7px;color:#fff6df;font-weight:750;padding:7px 0}
+#tideglide .archiveFeature{align-self:end;padding:clamp(10px,3cqh,40px) var(--margin) clamp(22px,6.5cqh,85px);text-shadow:0 1px 6px #10262f60}
+#tideglide .archiveKicker{display:flex;align-items:center;gap:7px;margin-bottom:9px;font-size:clamp(12px,1.05cqw,16px);font-weight:800;color:#b9ead6}
+#tideglide .archiveFeature h1{color:#fff2d1;font-size:clamp(40px,min(8cqw,12.5cqh),154px);font-weight:950;line-height:1.13;letter-spacing:-.065em;transform:skewX(-6deg);transform-origin:left bottom}
+#tideglide .archiveMeta{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:12px 0 0;font-size:clamp(14px,1.5cqw,23px);font-weight:650;color:#eee5cd;font-variant-numeric:tabular-nums}
+#tideglide .archiveMeta span+span{display:flex;align-items:center;gap:14px}#tideglide .archiveMeta span+span:before{content:"";width:2px;height:.85em;background:#f7bc85;transform:skew(-15deg)}
+#tideglide .archivePlay{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:clamp(12px,2.8cqh,35px);padding:10px 24px 10px 19px;background:#ffc084;color:#17323a;font-size:clamp(14px,1.4cqw,20px);font-weight:900;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+#tideglide .archivePlay svg{width:18px;height:18px}
+#tideglide .archiveShelf{background:#f0ead8;color:#19363d;padding:clamp(10px,2.6cqh,28px) var(--margin) max(14px,env(safe-area-inset-bottom),3cqh);border-top:3px solid #f5a16b}
+#tideglide .archiveShelf h2{font-size:clamp(13px,1.2cqw,18px);font-weight:850;line-height:1.2;margin-bottom:8px}
+#tideglide .filmList{display:flex;gap:clamp(12px,1.8cqw,32px);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#a5ada0 transparent;padding:2px 1px}
+#tideglide .archiveRace{display:grid;grid-template-columns:clamp(52px,5.8cqw,102px) 1fr 14px;gap:8px;align-items:center;text-align:left;color:#25444a;flex:0 0 clamp(163px,17cqw,298px);padding:6px 4px 6px 0;border-bottom:2px solid #9ca99b;scroll-snap-align:start;min-width:0}
+#tideglide .archiveRace[aria-current=true],#tideglide .archiveRace:hover{border-color:#c65b35;color:#102b31}#tideglide .archiveRace:focus-visible{outline-color:#ac512d;outline-offset:-2px}
+#tideglide .archiveThumb{position:relative;overflow:hidden;aspect-ratio:1.55;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}#tideglide .archiveThumb svg{width:100%;height:100%}
+#tideglide .archiveRaceCopy{display:grid;gap:4px;min-width:0}#tideglide .archiveRaceCopy strong{font-size:clamp(13px,1.15cqw,19px);line-height:1.1}
+#tideglide .archiveRaceCopy time{font:600 clamp(10px,.88cqw,13px)/1.2 Bahnschrift,system-ui,sans-serif;color:#536963;font-variant-numeric:tabular-nums}
+#tideglide .archiveRace>svg{width:13px;color:#a45334}#tideglide .archiveError:not(:empty){position:absolute;right:var(--margin);bottom:24%;background:#273b42;color:#fff2ce;padding:8px}
+#tideglide .filmArchive[data-empty=true] .archiveFeature{align-self:center}#tideglide .filmArchive[data-empty=true] .archiveArt:after{background:linear-gradient(88deg,#122d37db,transparent 84%),linear-gradient(0deg,#16343c91,transparent 52%,#1028308c)}
+@container(max-height:420px){#tideglide .archiveMast{padding-block:7px}#tideglide .archiveFeature{padding-block:8px 14px}#tideglide .archiveShelf{padding-block:5px}#tideglide .archiveShelf h2{margin-bottom:2px}#tideglide .archiveRace{padding-block:3px}#tideglide .archivePlay{margin-top:5px;padding-block:6px}}

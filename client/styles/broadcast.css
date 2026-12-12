@@ -1,0 +1,36 @@
+#tideglide .broadcastLayer,#tideglide .pilotLeaders,#tideglide .pilotTags{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#tideglide .pilotLeaders path{stroke-width:1;stroke-opacity:.76;filter:drop-shadow(0 1px .6px #193039)}
+#tideglide .pilotSlug{position:absolute;top:0;left:0;display:inline-flex;align-items:center;justify-content:flex-start;gap:4px;height:22px;padding:0 2px;color:#fff9e4;white-space:nowrap;text-shadow:0 1px 2px #102028,1px 0 2px #102028,-1px 0 2px #102028,0 0 4px #102028}
+#tideglide .pilotSlug>b{font:italic 900 15px/1 Bahnschrift,Arial,sans-serif;color:#cedbd6}
+#tideglide .pilotSlug[data-place="1"]>b{color:#ffcf78}#tideglide .pilotSlug[data-place="2"]>b{color:#deeff2}#tideglide .pilotSlug[data-place="3"]>b{color:#f7ae87}
+#tideglide .pilotSlug strong{font:800 13px/1 "Microsoft YaHei UI",sans-serif}#tideglide .pilotSlug[data-focus=true]:after{content:"";position:absolute;left:2px;bottom:0;width:14px;height:2px;background:var(--livery);box-shadow:0 1px 1px #273d41;transform:skew(-18deg)}
+#tideglide .filmScreen:not([data-view=broadcast]) :is(.pilotLeaders,.pilotTags,.filmFocus){display:none}
+#tideglide .filmRadar{position:absolute;right:var(--gutter);top:clamp(62px,10.5cqh,105px);width:clamp(125px,15cqw,224px);height:clamp(95px,18cqh,168px);padding:4px 5px 14px;background:linear-gradient(125deg,#142e36ef,#193c45da);border:1px solid #adcfc283;border-radius:2px 9px 2px 2px}
+#tideglide .filmRadar canvas{display:block;width:100%;height:100%}#tideglide .filmRadar b{position:absolute;bottom:0;right:3px;color:#fff2cf;border-left:3px solid var(--livery);padding-left:4px;text-shadow:0 1px 3px #122d35;font:700 10px/1 "Microsoft YaHei UI",sans-serif}
+#tideglide .filmFocus{position:absolute;left:var(--gutter);bottom:clamp(96px,13cqh,150px);display:flex;align-items:center;gap:8px;border:0;color:#fff0d2;text-shadow:0 2px 3px #162a32,0 0 7px #182d35b3;pointer-events:none}
+#tideglide .filmFocus>b{font:italic 900 clamp(35px,4.2cqw,79px)/.9 Bahnschrift,Arial,sans-serif;letter-spacing:-.075em}
+#tideglide .filmFocus>div{display:grid;gap:4px;align-content:center;border-left:3px solid var(--livery);padding-left:8px}
+#tideglide .broadcastHelmet{display:block;width:clamp(26px,2.5cqw,42px);height:clamp(31px,3.1cqw,51px);align-self:flex-end}#tideglide .broadcastHelmet .pilotPic{position:static;display:block;width:100%;height:100%;filter:drop-shadow(0 1px 2px #23394080)}
+#tideglide .filmFocus strong{font-size:clamp(15px,1.55cqw,27px);line-height:1.05;letter-spacing:.02em}#tideglide .filmFocus span{font-size:clamp(10px,.9cqw,15px);line-height:1;color:#e1e7d8;font-weight:650}
+#tideglide .filmDesk{transition:opacity .22s ease,translate .26s ease,visibility .26s}#tideglide .filmScreen[data-folded=true] .filmDesk{opacity:0;translate:0 12px;visibility:hidden;pointer-events:none}
+#tideglide .filmTelemetry{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .24s}#tideglide .filmScreen[data-folded=true] .filmTelemetry{opacity:1;visibility:visible}
+#tideglide .filmTelemetry .gauges{display:block;position:absolute;right:var(--gutter);bottom:max(12px,env(safe-area-inset-bottom));width:clamp(124px,15cqw,215px)}#tideglide .filmInventory{position:absolute;left:var(--gutter);bottom:20px;display:flex;align-items:flex-end;gap:5px;--socket:clamp(44px,5.5cqw,71px)}#tideglide .filmInventory[hidden]{display:none}#tideglide .filmInventory .reserveSlot{--socket:clamp(33px,4cqw,49px)}
+#tideglide .recallDesk{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);display:none;width:44px;height:24px;border:1px solid #b9cfc16b;background:#183740c2;color:#f3ecd4;border-radius:3px}#tideglide .recallDesk svg{height:15px}#tideglide .filmScreen[data-folded=true] .recallDesk{display:grid;place-items:center}#tideglide .filmScreen[data-folded=true] .flightHelp{display:none}
+@container(max-width:660px){#tideglide .pilotSlug{height:18px;gap:3px}#tideglide .pilotSlug>b{font-size:12px}#tideglide .pilotSlug strong{font-size:11px}#tideglide .filmRadar{width:114px;height:88px;top:55px}}
+@container(max-width:570px){#tideglide .filmFocus{bottom:118px}#tideglide .filmScreen[data-folded=true] .filmFocus{bottom:85px}}
+@container(max-height:440px){#tideglide .filmFocus{bottom:68px}#tideglide .filmRadar{top:42px}#tideglide .filmScreen[data-folded=true] .filmFocus{bottom:78px}}
+@media(prefers-reduced-motion:reduce){#tideglide .filmDesk,#tideglide .filmTelemetry{transition:none}}
+#tideglide .castTools,#tideglide .castClock{display:none}
+#tideglide .filmScreen[data-live=true] :is([data-do=leaveFilm],.filmDesk,.recallDesk,.filmFlight,.flightHelp,.filmRoute,.filmMarkers){display:none}
+#tideglide .filmScreen[data-live=true] .castTools{display:flex;align-items:center;gap:clamp(8px,1.1cqw,18px)}
+#tideglide .castTools label{display:flex;align-items:center;gap:4px;color:#ffdda8}
+#tideglide .castTools label svg{width:15px;height:15px}
+#tideglide .castTools select{max-width:clamp(102px,16cqw,205px);padding:4px 1px;min-height:30px;cursor:pointer;color:#fff1d5;font-weight:750;border:0;background:#183039bb}
+#tideglide .castTools option{background:#1a3540;color:#fff1d5}
+#tideglide .filmScreen[data-live=true] .castClock{display:block;grid-column:1/-1;font:bold clamp(11px,1.12cqw,19px)/1.25 Bahnschrift,"Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums;color:#e8efdc}
+#tideglide .filmScreen[data-live=true] .filmTower button:disabled{cursor:default}
+@container(max-width:570px){#tideglide .castTools{gap:6px}#tideglide .castTools label svg{display:none}#tideglide .castTools select{font-size:12px}}
+@container(max-width:570px) and (min-height:440px){
+ #tideglide .filmScreen[data-live=true] .filmTower{display:block;top:max(94px,14cqh);width:100px}
+ #tideglide .filmScreen[data-live=true] .filmRadar{top:max(64px,10cqh)}
+}

@@ -1,0 +1,86 @@
+html:not([data-tide]) #tideglide[data-cinema=true]{position:fixed;inset:0;width:auto;height:auto;z-index:1000}
+#tideglide .tools .filmTool{display:inline-flex;width:auto;align-items:center;justify-content:center;gap:4px;padding-inline:8px;font-weight:750}
+#tideglide .filmScreen{position:absolute;inset:0;z-index:4;pointer-events:none;color:#fff2d7;--fg:#fff2d7;--hot:#ffac77;--sea:#b6ebd2;--gutter:clamp(14px,3.2cqw,66px);font-family:Bahnschrift,"Microsoft YaHei UI",sans-serif}
+#tideglide .filmScreen button,#tideglide .filmScreen select,#tideglide .filmScreen input{pointer-events:auto}
+#tideglide .filmVignette,#tideglide .filmSplice,#tideglide .filmFlight,#tideglide .filmRoute,#tideglide .filmMarkers{position:absolute;inset:0;width:100%;height:100%}
+#tideglide .filmVignette{background:linear-gradient(180deg,#0a232c65,transparent 23%,transparent 74%,#0b222c72);pointer-events:none}
+#tideglide .filmSplice{background:#102830;opacity:0}
+#tideglide .filmHeading{position:absolute;inset:0 0 auto;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:max(12px,env(safe-area-inset-top),3.3cqh) var(--gutter) 18px;background:linear-gradient(#0c202bcc,transparent);text-shadow:0 1px 3px #142a30}
+#tideglide .filmIdentity{display:grid;grid-template-columns:auto auto;align-items:baseline;gap:4px 12px}
+#tideglide .filmIdentity small{grid-column:1/-1;display:flex;align-items:center;gap:5px;color:#ffcca0;font-size:clamp(10px,.87cqw,14px);font-weight:800}
+#tideglide .filmIdentity strong{font-size:clamp(23px,2.45cqw,46px);font-weight:900;line-height:1.02;letter-spacing:-.06em;font-style:italic}
+#tideglide .filmFormat{font-size:clamp(11px,1cqw,15px);font-weight:650;color:#e9ead8}
+#tideglide .filmScreen .ico,#tideglide .filmScreen button>svg{width:18px;height:18px;flex:none}#tideglide .filmIdentity small .ico{width:13px;height:13px}
+#tideglide .filmHeading button,#tideglide .flightHelp button{display:flex;align-items:center;gap:4px;color:var(--fg);background:none;border:0;min-height:34px;padding:2px 0;font-weight:700;text-shadow:0 1px 4px #13272e}
+#tideglide .filmTower{position:absolute;top:clamp(94px,19cqh,185px);left:var(--gutter);width:clamp(123px,11.4cqw,191px);font-weight:800;color:var(--fg);pointer-events:none;text-shadow:0 1px 2px #183039}
+#tideglide .filmTowerHead{display:flex;align-items:center;gap:5px;margin-bottom:5px;width:max-content;color:#fff2d2;font-size:12px}
+#tideglide .filmTowerHead:after{content:"";width:25px;height:2px;background:var(--hot);transform:skewX(-20deg)}
+#tideglide .filmTower ol{--row:clamp(22px,3.8cqh,34px);position:relative;list-style:none;margin:0;padding:0;height:calc(var(--drivers)*var(--row))}
+#tideglide .filmTower li{position:absolute;inset:0 0 auto;height:var(--row);transform:translateY(calc(var(--place,0)*100%));transition:transform .22s ease-out}
+#tideglide .filmTower button{display:grid;grid-template-columns:24px 3px 1fr auto;gap:5px;align-items:center;text-align:left;width:100%;height:100%;padding:0 6px 0 0;color:var(--fg);background:linear-gradient(90deg,#10262ec7,#132f37ad 68%,#142f3630)}
+#tideglide .filmTower b{text-align:center;font:italic 850 clamp(15px,1.2cqw,21px)/1 Bahnschrift,Arial,sans-serif;color:#c8d6d0}#tideglide .filmTower i{height:45%;background:var(--livery);transform:skewX(-12deg)}
+#tideglide .filmTower [data-place="1"] b{color:#ffce7f}#tideglide .filmTower [data-place="2"] b{color:#d7ecf2}#tideglide .filmTower [data-place="3"] b{color:#e5ab86}
+#tideglide .filmTower strong{font-size:clamp(11px,1cqw,16px)}#tideglide .filmTower small{font-size:10px;color:#d5e0d8}
+#tideglide .filmTower button[aria-pressed=true]{background:linear-gradient(90deg,#24434bec,#294d54d1 70%,#28495457);box-shadow:inset 2px 0 var(--sea)}
+#tideglide .filmTower [data-state=out] button:not([aria-pressed=true]){opacity:.64}
+#tideglide .filmDesk{position:absolute;inset:auto 0 0;pointer-events:auto;padding:10px var(--gutter) max(10px,env(safe-area-inset-bottom),2cqh);color:var(--fg);background:linear-gradient(0deg,#0b2029ef,#10262de0 55%,#172e3538);font-variant-numeric:tabular-nums}
+#tideglide .filmControls,#tideglide .filmTransport,#tideglide .filmAngles,#tideglide .filmPilot,#tideglide .filmDriver{display:flex;align-items:center}
+#tideglide .filmControls{justify-content:space-between;gap:8px}#tideglide .filmTransport{gap:6px;white-space:nowrap}
+#tideglide .filmTransport output{font:italic 800 clamp(13px,1.15cqw,19px)/1 Bahnschrift,Arial,sans-serif}#tideglide .filmTransport>span,#tideglide .filmEnd{color:#bdcec9}
+#tideglide .filmTransport button{border:0;background:none;color:var(--fg);font-weight:850}#tideglide .filmTransport [data-do=filmPlay]{display:grid;place-items:center;width:31px;height:32px;padding:3px}
+#tideglide .filmTransport [data-do=filmRate]{padding:3px 5px;color:var(--sea)}
+#tideglide .filmAngles{gap:clamp(3px,.65cqw,12px)}#tideglide .filmAngles button{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;min-height:33px;padding:3px clamp(2px,.5cqw,10px) 6px;color:#e4e8da;font-size:clamp(11px,1.06cqw,16px);font-weight:750}
+#tideglide .filmAngles button[aria-pressed=true]{color:#ffbf88}#tideglide .filmAngles button[aria-pressed=true]:after{content:"";position:absolute;bottom:1px;left:10%;right:10%;height:2px;background:#ffae76;transform:skewX(-20deg)}
+#tideglide .filmDriver,#tideglide .filmPilot{gap:6px}#tideglide .filmPilot select{color:var(--fg);background:transparent;border:0;font-family:inherit;font-size:clamp(11px,1cqw,16px);font-weight:700;min-height:30px;cursor:pointer}#tideglide .filmPilot option{color:#fff1d7;background:#1e3942}
+#tideglide .filmRank{min-width:64px;text-align:right;color:var(--sea);font:italic 750 clamp(12px,1.15cqw,18px)/1.2 Bahnschrift,sans-serif}
+#tideglide .filmTimeline{position:relative;height:24px}#tideglide .filmTicks,#tideglide .filmMoments{position:absolute;left:5px;right:5px;pointer-events:none}
+#tideglide .filmTicks{top:16px;height:2px;background:repeating-linear-gradient(90deg,#c6d7c877 0 1px,transparent 1px 5%)}#tideglide .filmMoments{top:0;height:7px}
+#tideglide .filmMoments button{pointer-events:auto;position:absolute;top:0;width:10px;height:9px;transform:translateX(-50%);padding:0}#tideglide .filmMoments button:before{content:"";display:block;width:4px;height:4px;background:var(--sea);transform:rotate(45deg);margin:auto}#tideglide .filmMoments [data-kind=rescue]:before{background:#ed9c81}#tideglide .filmMoments [data-kind=lap]:before{background:#ffd185}
+#tideglide .filmTimeline input{width:100%;margin:0;height:24px;appearance:none;cursor:pointer;background:linear-gradient(to right,var(--hot) var(--played,0%),#c7d7d072 var(--played,0%)) center/100% 3px no-repeat}
+#tideglide .filmTimeline input::-webkit-slider-thumb{appearance:none;width:10px;height:10px;background:#fff0cb;border-radius:50%;box-shadow:0 0 0 1px #354953}
+#tideglide .filmTimeline input::-moz-range-thumb{width:10px;height:10px;background:#fff0cb;border:0;border-radius:50%}
+#tideglide .filmRoute,#tideglide .filmMarkers{pointer-events:none}
+#tideglide .filmRoute path{fill:none;stroke-linecap:round;stroke-linejoin:round}#tideglide .courseCasing{stroke:#0a2a39;stroke-width:7;opacity:.86}
+#tideglide .courseWet{stroke:#9cf0d3;stroke-width:3.5}#tideglide .courseDry{stroke:#ffb37e;stroke-width:3.5}#tideglide .courseFork{stroke:#f8dca7;stroke-width:2.4;stroke-dasharray:5 4}
+#tideglide .filmRoute .courseFlag{fill:#fff0cc;stroke:#19343c;stroke-width:1.8}#tideglide .filmTether{stroke:#fff1cc;stroke-width:1.6;paint-order:stroke;filter:drop-shadow(0 1px 1px #142e38)}
+#tideglide .filmDot{position:absolute;top:0;left:0;width:24px;height:24px;min-width:0;padding:0;color:#fff9dd;background:#18333f;border:2px solid var(--livery);border-radius:50%;font:italic 850 14px/1 Bahnschrift,Arial,sans-serif;box-shadow:0 1px 4px #101c24aa}
+#tideglide .filmDot[data-place="1"]{background:#f8c873;color:#193139}#tideglide .filmDot[aria-pressed=true]{outline:2px solid #fff0c9;outline-offset:2px;z-index:1}
+#tideglide .filmFlight{pointer-events:auto;touch-action:none;cursor:grab}#tideglide .filmFlight:active{cursor:grabbing}
+#tideglide .flightHelp{position:absolute;right:var(--gutter);bottom:108px;display:flex;align-items:center;gap:6px;color:#fff0d8;font-size:12px}#tideglide .flightHelp span{padding:4px 7px;background:#142f3bd9}
+#tideglide .flightHelp button{min-height:28px}
+#tideglide .flightPad,#tideglide .flightLift{display:none}#tideglide[data-touch=yes] .flightPad{position:absolute;display:grid;place-items:center;bottom:120px;left:var(--gutter);width:76px;height:76px;border:1px solid #d6eada95;border-radius:50%;background:#16333e8a}
+#tideglide .flightPad i{display:block;width:29px;height:29px;border-radius:50%;background:#c5e8d5b0;transform:translate(var(--pad-x,0),var(--pad-y,0))}
+#tideglide[data-touch=yes] .flightLift{position:absolute;right:var(--gutter);bottom:156px;display:grid;gap:5px}#tideglide .flightLift button{width:37px;height:34px;background:#17323dda;border:1px solid #cfdfd273;color:var(--fg);font-size:19px}
+@media(prefers-reduced-motion:reduce){#tideglide .filmTower li{transition:none}}
+#tideglide .resultActions{flex-wrap:wrap}
+@container(max-width:820px){#tideglide .filmTower{width:104px}#tideglide .filmTower small,#tideglide .filmRank{display:none}#tideglide .filmTower button{grid-template-columns:22px 3px 1fr}#tideglide .filmAngles button>svg{width:15px;height:15px}}
+@container(max-width:570px){#tideglide .filmTower{display:none}#tideglide .filmControls{display:grid;grid-template-columns:1fr auto;row-gap:3px}#tideglide .filmTransport{grid-column:1;grid-row:1}#tideglide .filmDriver{grid-column:2;grid-row:1}#tideglide .filmAngles{grid-column:1/-1;justify-content:space-between}#tideglide .filmAngles button{min-height:27px}#tideglide .filmPilot select{max-width:120px}#tideglide .filmIdentity{gap:4px 8px}#tideglide .filmHeading button{font-size:12px}#tideglide .flightHelp{bottom:112px;font-size:10px}}
+@container(max-height:440px){#tideglide .filmTower{top:64px}#tideglide .filmTower ol{--row:19px}#tideglide .filmHeading{padding-block:6px 10px}#tideglide .filmDesk{padding-block:2px 5px}#tideglide .flightHelp{bottom:70px}}
+
+#tideglide .filmTower[data-large=true] ol{max-height:min(43cqh,calc(var(--row)*8));overflow-y:auto;overflow-x:hidden;pointer-events:auto;overscroll-behavior:contain}
+#tideglide .filmDot[data-compact=true]{width:11px;height:11px;min-width:0;min-height:0;padding:0;border:1px solid #142f3c;border-radius:50%;background:#a5d5c4;box-shadow:none}
+
+/* The visual rail is narrow; the transparent edges are part of the draggable thumb. */
+#tideglide :is(.filmTower[data-large=true] ol,.finishOrder[data-large=true]){
+ scrollbar-gutter:stable;scrollbar-color:#b6d3bc transparent;scrollbar-width:thin;touch-action:pan-y
+}
+@supports selector(::-webkit-scrollbar){
+ #tideglide :is(.filmTower[data-large=true] ol,.finishOrder[data-large=true]){scrollbar-width:auto;scrollbar-color:auto}
+ #tideglide :is(.filmTower[data-large=true] ol,.finishOrder[data-large=true])::-webkit-scrollbar{width:12px;background:transparent}
+ #tideglide :is(.filmTower[data-large=true] ol,.finishOrder[data-large=true])::-webkit-scrollbar-button{display:none;appearance:none;width:0;height:0}
+ #tideglide :is(.filmTower[data-large=true] ol,.finishOrder[data-large=true])::-webkit-scrollbar-track{
+  background:linear-gradient(90deg,transparent 5px,#33545bd9 5px 7px,transparent 7px)
+ }
+ #tideglide :is(.filmTower[data-large=true] ol,.finishOrder[data-large=true])::-webkit-scrollbar-thumb{
+  min-height:25px;border:solid transparent;border-width:1px 4px;border-radius:8px;
+  background:linear-gradient(to bottom,#fac08b 0 4px,#b4d4bf 4px,#8cb8a8 100%) padding-box
+ }
+ #tideglide :is(.filmTower[data-large=true] ol,.finishOrder[data-large=true])::-webkit-scrollbar-thumb:hover{
+  border-inline-width:3px;background:linear-gradient(to bottom,#ffd59c 0 5px,#cae7cd 5px,#afd1bc 100%) padding-box
+ }
+ #tideglide :is(.filmTower[data-large=true] ol,.finishOrder[data-large=true])::-webkit-scrollbar-thumb:active{background:#ffba7e padding-box}
+}
+@media(forced-colors:active){
+ #tideglide :is(.filmTower[data-large=true] ol,.finishOrder[data-large=true]){scrollbar-color:auto}
+ #tideglide :is(.filmTower[data-large=true] ol,.finishOrder[data-large=true])::-webkit-scrollbar-thumb{background:ButtonText padding-box}
+}

@@ -1,0 +1,26 @@
+# Local tools and credentials
+node_modules/
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+.tideglide-verify-*/
+
+# Renders and archive exports
+*.zip
+*.wav
+*.mp3
+!Tideglide-Final.mp3
+/mix/
+
+# Previous score experiments and unrelated artwork
+/approved-score/
+/original-score/
+/score-before-scenery/
+/remix.cjs
+/revise.cjs
+/solo.cjs
+/package-mix.cjs
+/package-new.cjs
+/pelican-pizza*.svg

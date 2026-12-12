@@ -1,0 +1,80 @@
+=== TIDEGLIDE MIDI EDITING GUIDE ===
+
+1. Open any XX-<course-id>.mid in FL Studio / Ableton / Logic / Cubase / Reaper / MuseScore.
+2. Each stem/instrument is separated into its own DAW track named "<lane> [<patch>]", e.g.:
+     lead [warmBrass]
+     counter [fiddle]
+     harmony [nylonPluck]
+     arp [steelPan]
+     pad [warmPad]
+     bass [slapBass]
+     drums [GM Kit]   (MIDI Channel 10)
+3. Edit notes, timing, velocity, tempo, or even swap a track instrument by changing [patch] in the track name.
+4. Save the edited .mid file, then re-render WAV with Tideglide's exact synth engine:
+     node music-preview/import-midi.cjs music-preview/midi/01-beacon-bay.mid
+   Or re-render ALL 11 MIDIs:
+     node music-preview/import-midi.cjs --all
+   Or also export browser overrides for audition.html:
+     node music-preview/import-midi.cjs music-preview/midi/01-beacon-bay.mid --write-override
+
+--- Available Tideglide Patches (for "<lane> [<patch>]") ---
+  GM   4 -> [rhodesEP]
+  GM   7 -> [clavDrive]
+  GM   9 -> [crystalBell]
+  GM  11 -> [glassPluck]
+  GM  12 -> [marimba]
+  GM  14 -> [clockChime]
+  GM  21 -> [accordion]
+  GM  23 -> [concertina]
+  GM  24 -> [nylonPluck]
+  GM  25 -> [mandolin]
+  GM  26 -> [surfGuitar]
+  GM  27 -> [cleanGuitar]
+  GM  29 -> [powerChords]
+  GM  30 -> [distLead]
+  GM  32 -> [uprightBass]
+  GM  36 -> [slapBass]
+  GM  37 -> [acidBass]
+  GM  38 -> [subSynthBass]
+  GM  39 -> [reeseBass]
+  GM  45 -> [pizzicato]
+  GM  48 -> [stringEnsemble]
+  GM  52 -> [nordicChoir]
+  GM  60 -> [alpineHorn]
+  GM  61 -> [warmBrass]
+  GM  62 -> [synthBrassLead]
+  GM  73 -> [fluteLead]
+  GM  78 -> [pennyWhistle]
+  GM  80 -> [analogArp]
+  GM  81 -> [analogLead]
+  GM  88 -> [auroraPad]
+  GM  89 -> [warmPad]
+  GM  98 -> [metalStab]
+  GM 105 -> [oudPluck]
+  GM 106 -> [shamisen]
+  GM 110 -> [fiddle]
+  GM 114 -> [steelPan]
+
+--- Channel 10 Drum Pitch Map (1:1 Lossless) ---
+  MIDI  35 -> cannon
+  MIDI  36 -> kick
+  MIDI  37 -> rim
+  MIDI  38 -> snare
+  MIDI  39 -> clap
+  MIDI  40 -> marchSnare
+  MIDI  41 -> taiko
+  MIDI  42 -> ch
+  MIDI  43 -> timpani
+  MIDI  44 -> brush
+  MIDI  45 -> tomL
+  MIDI  46 -> oh
+  MIDI  47 -> tomM
+  MIDI  49 -> cymbal
+  MIDI  50 -> tomH
+  MIDI  51 -> ride
+  MIDI  53 -> shipBell
+  MIDI  54 -> tamb
+  MIDI  70 -> shaker
+  MIDI  75 -> castanet
+  MIDI  76 -> wood
+  MIDI  83 -> sleigh
