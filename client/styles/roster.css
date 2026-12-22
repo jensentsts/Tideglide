@@ -25,7 +25,7 @@
 #tideglide .pitPilotName small{--ribbons:5px;display:flex;align-items:center;gap:3px;font-size:clamp(9px,1.12cqh,13px);line-height:1.2;font-weight:700;color:#c7ead7}
 #tideglide .pitPilotName [data-tier=pro]{--ribbons:10px;color:#cbe3f8}#tideglide .pitPilotName [data-tier=ace]{--ribbons:15px;color:#ffcf83}#tideglide .pitPilotName [data-tier=legend]{--ribbons:20px;color:#f8c8fe}
 #tideglide .pitPilotName i{width:var(--ribbons);height:6px;transform:skewX(-17deg);background:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 5px)}
-#tideglide .pitGarage{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(31px,1fr));gap:4px;min-height:65px}
+#tideglide .pitGarage{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(31px,1fr);gap:4px;min-height:65px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #tideglide .pitGarage button{position:relative;isolation:isolate;overflow:hidden;min-width:0;min-height:31px;border:0;padding:0;text-align:left;background:linear-gradient(123deg,#bfcfc1,#d6dbca 63%,#c6d1c1);color:#234348}
 #tideglide .pitGarage button[aria-pressed=true]{background:linear-gradient(124deg,#f0d4a1,#f4e5c9 66%,#e4c59c)}
 #tideglide .pitGarage button:before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 52%,#f7efd445 52.5% 64%,transparent 64.5%);pointer-events:none}
@@ -35,36 +35,60 @@
 @container(max-height:520px){#tideglide .pitHead{padding-bottom:2px}#tideglide .pitEditor{padding:4px;gap:2px}#tideglide .pitShelves{grid-template-rows:65px 99px;min-height:168px}#tideglide .pitPilotName{bottom:4px}}
 @container(max-width:560px){#tideglide .pitEditor{min-height:170px;padding:5px}#tideglide .pitHead button,#tideglide .pitShelfHead button{min-width:30px}}
 
-#tideglide .fieldControl{--seats:0%;display:flex;align-items:center;gap:clamp(6px,1cqw,13px);min-height:43px;flex:0 0 auto;padding:5px 7px 5px 10px;margin-bottom:6px;border-left:3px solid #df885a;background:linear-gradient(105deg,#213d45,#345357);color:#f7eed0}
-#tideglide .fieldControl label{display:flex;align-items:center;gap:5px;white-space:nowrap;font-weight:800;font-size:clamp(12px,1.6cqh,16px)}
-#tideglide .fieldControl label svg{width:24px;color:#eeb187}
-#tideglide .fieldRange{flex:1;min-width:24px;appearance:none;height:19px;margin:0;background:transparent;cursor:pointer;accent-color:#f5bd89}
+#tideglide .fieldControl{--seats:0%;display:grid;grid-template-columns:auto minmax(24px,1fr) auto;align-items:center;gap:5px clamp(6px,1cqw,13px);min-height:43px;flex:0 0 auto;padding:5px 7px 5px 10px;margin-bottom:6px;border-left:3px solid #df885a;background:linear-gradient(105deg,#213d45,#345357);color:#f7eed0}
+#tideglide .fieldControl :is(label,span){display:flex;align-items:center;gap:5px;white-space:nowrap;font-weight:800;font-size:clamp(12px,1.6cqh,16px)}
+#tideglide .fieldControl svg{width:24px;height:19px;color:#eeb187}
+#tideglide .fieldRange{width:100%;min-width:24px;appearance:none;height:19px;margin:0;background:transparent;cursor:pointer;accent-color:#f5bd89}
 #tideglide .fieldRange::-webkit-slider-runnable-track{height:3px;background:linear-gradient(90deg,#f5b380 var(--seats),#78958c var(--seats))}
 #tideglide .fieldRange::-moz-range-track{height:3px;background:#78958c}#tideglide .fieldRange::-moz-range-progress{height:3px;background:#f5b380}
 #tideglide .fieldRange::-webkit-slider-thumb{appearance:none;width:10px;height:14px;margin-top:-5px;background:#ffe5bb;transform:skewX(-13deg);border:1px solid #192d32}
-#tideglide .fieldStepper{display:flex;align-items:stretch;height:32px;margin-left:auto;overflow:hidden;border:1px solid #9eb4a677;border-radius:3px;color:#fff0c9}
+#tideglide .fieldStepper{grid-column:3;display:flex;align-items:stretch;height:32px;margin-left:auto;overflow:hidden;border:1px solid #9eb4a677;border-radius:3px;color:#fff0c9}
 #tideglide .fieldStepper button,#tideglide .crewPages button{padding:0;display:grid;place-items:center;min-width:29px;background:#29474b;border:0;color:#e0ecdc;font-size:18px;cursor:pointer}
 #tideglide .fieldStepper button:disabled,#tideglide .crewPages button:disabled{opacity:.4;cursor:default}
 #tideglide .fieldStepper input{appearance:textfield;-moz-appearance:textfield;width:3.15ch;min-width:37px;margin:0;padding:0;border:0;border-inline:1px solid #9db6aa55;border-radius:0;background:#ede6ce;color:#203840;text-align:center;font:italic 850 21px/1 Bahnschrift,Arial,sans-serif;font-variant-numeric:tabular-nums}
 #tideglide .fieldStepper input::-webkit-inner-spin-button,#tideglide .fieldStepper input::-webkit-outer-spin-button{appearance:none;margin:0}
 #tideglide .fieldControl[data-fixed=true] .fieldRange,#tideglide .fieldControl[data-fixed=true] .fieldStepper button{display:none}
 #tideglide .fieldControl[data-fixed=true] .fieldStepper{border:0}#tideglide .fieldControl[data-fixed=true] .fieldStepper input{opacity:1}
+#tideglide .botDifficulty{grid-column:2/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:#17343a;border-radius:3px;padding:2px}
+#tideglide .botDifficulty button{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 2px;min-height:28px;font-size:clamp(12px,1.55cqh,16px);line-height:1;font-weight:750;color:#daebdf;border-radius:2px;white-space:nowrap}
+#tideglide .botDifficulty i{width:calc(4px*var(--bars));height:8px;transform:skew(-16deg);background:repeating-linear-gradient(90deg,currentColor 0 2.5px,transparent 2.5px 4px);opacity:.78}
+#tideglide .botDifficulty button:hover{background:#35575a}
+#tideglide .botDifficulty button[aria-pressed=true]{background:#ffd297;color:#17383c}
+#tideglide .botDifficulty button[aria-pressed=true]:focus-visible{outline-color:#172d35}
 #tideglide .crewPages{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:4px;color:#324b4c;flex:0 0 auto}
 #tideglide .crewPages button{background:transparent;color:#28454b;min-width:29px;min-height:25px;border:1px solid #7f9a8d70;border-radius:3px}
 #tideglide .crewPages svg{width:14px;height:14px}#tideglide .crewPages output{font:750 12px/1 Bahnschrift,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 #tideglide .fieldControl :focus-visible,#tideglide .crewPages button:focus-visible{outline:2px solid #efab74;outline-offset:-2px}
 @media(hover:hover){#tideglide .fieldStepper button:not(:disabled):hover,#tideglide .crewPages button:not(:disabled):hover{background:#eab783;color:#203942}}
 
-#tideglide .rosterBody .entrantList{min-height:clamp(140px,21cqh,230px)}
+#tideglide .rosterBody .entrantList{min-height:clamp(106px,17cqh,230px)}
 #tideglide .rosterBody .entrantList[data-solo=yes]{min-height:clamp(90px,17cqh,175px)}
+#tideglide .lineupName{white-space:nowrap;container-type:inline-size}
+@container (max-width:91px){
+ #tideglide .lineupName[data-repeat=true] small{display:none}
+}
 @container (max-height:520px){
  #tideglide .rosterBody{padding:4px 6px;scrollbar-width:thin}
- #tideglide .fieldControl{position:sticky;top:0;z-index:2;min-height:33px;margin-bottom:4px;padding-block:2px}
+ #tideglide .fieldControl{position:sticky;top:0;z-index:4;min-height:33px;margin-bottom:4px;padding-block:2px;row-gap:1px}
+ #tideglide .botDifficulty button{min-height:23px}
  #tideglide .fieldStepper{height:27px}
  #tideglide .crewPages{min-height:24px}
 }
 @media(pointer:coarse){
+ #tideglide .botDifficulty button{min-height:30px}
  #tideglide .fieldStepper button,#tideglide .crewPages button{min-width:34px;min-height:32px}
  #tideglide .fieldStepper{height:34px}
  #tideglide .fieldRange{height:28px}
+}
+@container (max-width:365px) or ((max-width:760px) and (min-aspect-ratio:1/1)){
+ #tideglide .fieldControl{padding-inline:6px;column-gap:6px}
+ #tideglide .fieldControl svg{display:none}
+ #tideglide .botDifficulty button{gap:3px}
+}
+@container (max-height:440px) or ((max-width:420px) and (max-height:690px)){
+ #tideglide .rosterBody:has(.entrantList[data-large=true]) .fieldControl{padding-block:2px;row-gap:1px;margin-bottom:3px}
+ #tideglide .rosterBody .entrantList[data-large=true]{min-height:84px}
+ #tideglide .entrantList[data-large=true] .lineupName{padding:1px 3px}
+ #tideglide .entrantList[data-large=true] .rivalHit svg{width:15px;height:15px;top:1px;right:1px}
+ #tideglide .crewPages{margin-top:1px}
 }

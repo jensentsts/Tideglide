@@ -15,7 +15,7 @@ const api = [
  'vortexDepth,seaAt,waterHeight,boostJets,updateFields,flyway,forkStrategy,contactInk,iceCavern',
  'lookAhead,readLine,garageModel,garageFrameFor,garageDrawing,shiftDrive,startingGrid,updateRaceDistance,recoveryOpacity,junctionRow,driftWake,exhaustPort'
 ].join(',');
-vm.runInNewContext(source.slice(0,source.indexOf("const root=document.getElementById"))+'globalThis.engine={'+api+'};})();',context);
+new Function('window','globalThis',source.slice(0,source.indexOf("const root=document.getElementById"))+'globalThis.engine={'+api+'};})();')(context.window,context);
 const e = context.engine;
 function pilot(a){
  const b=a.b,r=a.r,s=a.progress,lead=9+b.speed*.64,q=r.at(s+lead);
@@ -24,7 +24,7 @@ function pilot(a){
 }
 function run(r,rule,vehicle=1){
  const m=e.makeMeet(r,vehicle,rule,2.4),a=m.racers[0];let land=0,water=0,high=0,ticks=0;
- while(!m.over&&ticks++<120*480){
+ while(!m.over&&ticks++<120*Math.max(480,r.medals[2]*(rule.laps||1))){
   e.tickMeet(m,pilot(a));if(a.b.land>.7)land++;if(a.b.land<.2)water++;high=Math.max(high,a.b.y);
   if(ticks%120===0)for(const o of m.racers){assert.ok([o.b.x,o.b.y,o.b.z,o.b.speed,o.progress].every(Number.isFinite));}
  }
@@ -86,6 +86,12 @@ function checkRackAndShield(){
  take(boxes[0]);const first=a.item;take(boxes[1]);const reserve=a.reserveItem;
  assert.ok(first&&reserve);assert.equal(a.item,first);assert.equal(a.pickFx.slotIndex,1);assert.equal(a.pickFx.item,reserve);
  take(boxes[2]);assert.equal(m.crates.has(boxes[2].id),false,'full inventories leave a crate for the next racer');
+ // The contents depend on the course layout. Give targeted items a
+ // valid opponent ahead, without bypassing aiming or inventory rules.
+ const target=m.racers[2],point=m.r.at(a.progress+10);
+ Object.assign(target,{line:a.line,progress:point.s});
+ Object.assign(target.b,{x:a.b.x+10*Math.sin(a.b.yaw),z:a.b.z-10*Math.cos(a.b.yaw),y:a.b.y});
+ e.refreshSurface(a);e.refreshSurface(target);
  assert.ok(e.useItem(m,a));assert.equal(a.item,reserve);assert.equal(a.reserveItem,null);
  take(boxes[2]);assert.ok(a.reserveItem,'a pickup during transfer may fill the newly freed socket');
  assert.equal(e.useItem(m,a),false);m.time+=e.itemSwapDuration-.001;assert.equal(e.useItem(m,a),false);
@@ -131,13 +137,14 @@ function checkDryCircuit(r){
   assert.equal(a.b.surface,surface);assert.equal(a.wetness,0);assert.equal(a.b.land,1);
   assert.ok(Math.abs(a.b.y-a.b.floor-.4)<.001);
  }
- for(let s=0;s<r.length;s+=4){const q=r.at(s);assert.equal(q.kind,surface);assert.ok(q.h>0);}
+ const material=s=>r.summit&&r.tour.bridges.some(([a,b])=>s>=a&&s<=b)?'bridge':surface;
+ for(let s=0;s<r.length;s+=4){const q=r.at(s);assert.equal(q.kind,material(s));assert.ok(q.h>0);}
  for(const b of r.topology.branches)for(let s=b.start;s<=b.end;s+=4){const q=b.at(s);assert.equal(q.kind,surface);assert.ok(q.h>0);}
  const a=m.racers[0],q=r.at(r.length*.04),side=q.w+9;
  Object.assign(a.b,{x:q.x-q.fz*side,z:q.z+q.fx*side});a.progress=q.s;e.refreshSurface(a);
  assert.equal(a.b.surface,r.frozen?'snow':'grass');assert.ok(a.b.floor>0);
  assert.ok(r.world.trees.length>70);assert.equal(r.world.floats.length,0);
- assert.ok(r.world.features.every(f=>f.terrain===surface));
+ assert.ok(r.world.features.every(f=>f.terrain===material(f.s)));
 }
 function rivalRules(){
  const m=e.makeMeet(e.courses[8],1,e.FORMATS[0]),[a,b,c,d]=m.racers;
@@ -260,15 +267,17 @@ function handlingAndFlight(){
  const drift=motionTrial();for(let i=0;i<95;i++)e.advance(drift,{gas:1,drift:true,steer:1});assert.ok(drift.bank>.065);
  e.advance(drift,{gas:1,steer:0});assert.ok(drift.miniTimer>.24);assert.equal(drift.bank,0);const charge=drift.energy;
  for(let i=0;i<21;i++)e.advance(drift,{gas:1});assert.ok(drift.b.jet>.55&&drift.energy>=charge);
- const jump=steer=>{
+ const jump=(steer,boost=false)=>{
   const a=motionTrial(),b=a.b,start=[b.x,b.z],right=[Math.cos(b.yaw),Math.sin(b.yaw)];
   b.flight=true;b.y+=4;b.vy=2.5;let ticks=0;
-  while(b.flight&&ticks<270){e.advance(a,{steer,gas:.32});ticks++;}
+  while(b.flight&&ticks<270){e.advance(a,{steer,gas:.32,boost});ticks++;}
   assert.ok(ticks>75&&ticks<240&&!b.flight);assert.ok(a.landStrength>.5);
   return {x:(b.x-start[0])*right[0]+(b.z-start[1])*right[1],time:ticks*e.STEP,yaw:b.yaw};
  };
- const L=jump(-1),N=jump(0),R=jump(1);assert.ok(N.x-L.x>2&&R.x-N.x>2&&Math.abs(R.time-L.time)<.20);
- console.log('Boost gained',(boosted.b.speed-straight.b.speed).toFixed(2),'m/s over normal throttle in 0.20 s. Air steering moved the landing point',(N.x-L.x).toFixed(2),'m left /',(R.x-N.x).toFixed(2),'m right.');
+ const unpowered=jump(0);
+ for(const s of [-1,1])assert.deepEqual(jump(s),unpowered,'rudder cannot turn a free-flying car');
+ const L=jump(-1,true),N=jump(0,true),R=jump(1,true);assert.ok(N.x-L.x>2&&R.x-N.x>2&&Math.abs(R.time-L.time)<.20);
+ console.log('Boost gained',(boosted.b.speed-straight.b.speed).toFixed(2),'m/s over normal throttle in 0.20 s. Directed airborne nitro moved the landing point',(N.x-L.x).toFixed(2),'m left /',(R.x-N.x).toFixed(2),'m right.');
 }
 function rampAccess(){
  const m=e.makeMeet(e.courses[3],1,e.FORMATS[0]),a=m.racers[0],f=m.r.world.ramps[0],b=a.b;
@@ -294,14 +303,14 @@ function trafficAndBoundaries(){
  const r=a.r,inside={s:12,dist:10,w:13},far={s:12,dist:85,w:13};
  for(let j=0;j<260;j++)assert.equal(e.updateBoundary(a,far,e.STEP),false);
  assert.equal(a.offKind,'edge');e.updateBoundary(a,inside,e.STEP);assert.equal(a.offTime,0);
- for(let j=0;j<359;j++)assert.equal(e.updateBoundary(a,far,e.STEP),false);
+ for(let j=0;j<599;j++)assert.equal(e.updateBoundary(a,far,e.STEP),false);
  assert.equal(e.updateBoundary(a,far,e.STEP),true);e.updateBoundary(a,inside,e.STEP);
  for(let step=0;step<520;step++)assert.equal(e.updateBoundary(a,{s:r.length*.88,dist:12,w:13},e.STEP),false);
  assert.equal(a.offKind,'');assert.equal(a.offTime,0);
- for(let j=0;j<359;j++)e.updateBoundary(a,far,e.STEP);
+ for(let j=0;j<599;j++)e.updateBoundary(a,far,e.STEP);
  const phase=a.alertPhase;assert.ok(a.alertHeat>.98);assert.ok(e.recover(a));assert.equal(a.alertPhase,phase);assert.equal(a.b.speed,0);
  e.updateBoundary(a,inside,.20);assert.equal(a.offTime,0);assert.ok(a.alertHeat>.82&&a.alertHeat<.94);
- e.updateBoundary(a,far,e.STEP);assert.ok(a.offTime>2.5&&a.offTime<2.8);
+ e.updateBoundary(a,far,e.STEP);assert.equal(a.offTime,e.STEP);
  for(let i=0;i<240;i++)e.updateBoundary(a,inside,e.STEP);assert.equal(a.alertHeat,0);assert.equal(e.recoveryOpacity(a,a.seaTime),1);
  e.updateBoundary(a,far,e.STEP);e.updateBoundary(a,{s:2,kind:'bridge',dist:14,w:13},e.STEP);assert.equal(a.offTime,0);
 }

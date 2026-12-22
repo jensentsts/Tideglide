@@ -5,13 +5,13 @@ function aimForFeatures(a,m,q,lane,lead){
  for(const f of featuresNear(r,s)){
   const d=trackDelta(f.s,s,r);
   const moving=f.kind==='lock'||f.kind==='boom'||f.kind==='floe';
-  if(f.line!==q.line||d<(moving?-6:-1.7)||d>(moving?Math.max(46,lead+b.speed*.85):Math.max(42,lead+15)))continue;
+  if(f.line!==q.line||d<(f.orbit?-9:moving?-6:-1.7)||d>(f.orbit?lead+42:moving?Math.max(46,lead+b.speed*.85):Math.max(42,lead+15)))continue;
   const eta=m.time+Math.max(0,d)/Math.max(9,b.speed);
   let value=0,aim=f.lane;
   if(moving){
    const width=Math.min(q.w,f.w)*(a.ai.level==='legend'?.86:.75),entry=a.local?.side??0;
    const crossing=eta+Math.min(.24,2.8/Math.max(9,b.speed));
-   if(f.kind==='lock')aim=f.lane+lockCenter(f,crossing);
+   if(f.kind==='lock')aim=f.lane+lockCenter(f,crossing,m);
    else{
     const centre=f.lane+(f.kind==='floe'?floeLane(f,crossing):0);
     const clearance=(f.kind==='boom'?8.7:5.25)+.78*a.model.width;
@@ -23,6 +23,11 @@ function aimForFeatures(a,m,q,lane,lead){
    aim=clamp(aim,-width,width);a.ai.obstacleId=f.id;a.ai.obstacleAhead=true;value=17;
    const miss=Math.abs(entry-aim)-(f.kind==='lock'?2.4:1.9);
    if(d>4&&miss>1.5)a.ai.obstacleLimit=Math.min(a.ai.obstacleLimit,Math.max(15,d/(.16+miss/12)));
+  }else if(f.kind==='vortex'&&f.orbit){
+   const width=Math.min(q.w,f.w)*.74,pass=whirlPass(f,a.seaTime,d,b.speed);
+   const weight=smooth01((lead+42-d)/30);
+   a.ai.obstacleAhead=true;
+   aim=lerp(lane,clamp(pass,-width,width),weight);value=12;
   }else if(f.kind==='vortex'||f.kind==='powder'||f.kind==='sandbed'||f.kind==='vent'&&ventPower(f,eta)>.30){
    const centre=f.lane,radius=f.kind==='vortex'?whirlRadius+1:5.4;
    const avoid=lane-centre,sign=Math.abs(avoid)>1?Math.sign(avoid):centre>0?-1:1;

@@ -20,14 +20,21 @@ function drawRoomFilm(stamp){
  renderer.draw(cam,PALETTES[index],r,g,g.b,null,t,true);h.paddock.dataset.film='yes';
 }
 function raceCanvasSize(W,H){
- const pixel=(renderer.lite?Math.min(window.devicePixelRatio||1,1.25,1056/W,660/H):Math.min(window.devicePixelRatio||1,1.75,2048/W,1280/H))*quality;
+ const level=renderer.graphics.resolution,dpr=window.devicePixelRatio||1;
+ let pixel;
+ if(renderer.lite)pixel=Math.min(dpr*[.76,1,1.20][level],1.25,[768,960,1056][level]/W,[480,600,660][level]/H)*quality;
+ else if(level===2)pixel=Math.min(Math.max(1.35,dpr),2,3072/W,1800/H);
+ else if(level===1)pixel=Math.min(dpr,1.75,2048/W,1280/H)*quality;
+ else pixel=Math.min(dpr*.75,1,1344/W,840/H)*quality;
  const pw=Math.max(1,Math.round(W*pixel)),ph=Math.max(1,Math.round(H*pixel));
  if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
 }
 function loop(stamp){
  const dt=last?Math.max(0,(stamp-last)/1000):0;last=stamp;
  if(document.hidden){requestAnimationFrame(loop);return;}
- const frameDt=Math.min(dt,.35);elapsed+=Math.min(dt,.15);gamepad();
+ // Keep every active race second, including frames slower than 350 ms.
+ // Blur and page visibility pause the race. Only presentation clocks clamp.
+ const frameDt=live()?dt:Math.min(dt,.35);elapsed+=Math.min(dt,.15);gamepad();
  if(jukeboxOpen())tickJukebox(stamp);
  if(mode==='replay'){renderRaceFilm(stamp,dt);requestAnimationFrame(loop);return;}
  const resting=mode==='pause'||mode==='help'&&helpFrom==='pause'||mode==='result'&&finishAge>=3.8;
@@ -40,19 +47,27 @@ function loop(stamp){
   alignWaves(gridWaves,1-countdown/gridDuration);idleAtGrid();
   if(!meet.spectating)sampleStart(gridSignal,countdown,manualGas());
   if(countdown<=0){
-   mode='race';if(!meet.spectating&&gridSignal.armed){launchAssist(g);sounds.cue('boost');}
-   g.replay[0]=frame(g);raceFilmWriter=new RaceFilmWriter(meet,!meet.spectating&&meet.rule.id==='ghost'&&options.ghost?personalBest():null);
+   mode='race';driveEvents.reset(control());
+   if(!meet.spectating&&gridSignal.armed){launchAssist(g);sounds.cue('boost');}
+   g.replay[0]=frame(g);raceFilmWriter=meet.practice?null:new RaceFilmWriter(meet,!meet.spectating&&meet.rule.id==='ghost'&&options.ghost?personalBest():null);
    if(meet.spectating)startLiveCast(meet);
    sounds.cue('go');accum=Math.max(0,-countdown);renderMode(false);
   }
   else{const nextLamp=gridLamp(countdown);if(nextLamp>beforeLamp)sounds.cue('count'+nextLamp);}
  }else if(mode==='race')accum+=frameDt;
  if(mode==='race'){
-  const input=meet.spectating?{}:control();
+  const liveInput=meet.spectating?{}:control();
   while(accum+1e-10>=STEP&&mode==='race'){
-   const subject=meet.racers[meet.viewSlot??0],previousPickup=subject.pickFx,previousLap=g.laps;
+   const input=meet.spectating?liveInput:driveEvents.at(stamp-(accum-STEP)*1000,liveInput);
+   const subject=meet.racers[meet.viewSlot??0],previousPickup=subject.pickFx,previousApex=subject.apexFx,previousTouch=subject.touchdown,previousLap=g.laps,previousHit=subject.hitSpot;
    input.item=itemQueued;itemQueued=false;const e=tickMeet(meet,input);raceFilmWriter?.capture(meet);
+   for(const signal of meet.signals.values())if(signal.start===meet.time&&signal.owner===subject.slot){
+    sounds.cue('switch',.85,meet.r.tour.devices.find(d=>d.s===signal.s));
+   }
+   if(previousHit!==subject.hitSpot&&subject.hitSpot?.scrape)sounds.cue('scrape',subject.hitSpot.strength,subject.hitSpot);
    if(!meet.spectating&&g.laps>previousLap)announceLap();
+   if(previousApex!==subject.apexFx&&subject.apexFx)sounds.cue('apex');
+   if(previousTouch!==subject.touchdown&&subject.touchdown)sounds.cue('landing',subject.touchdown.power,subject.touchdown);
    if(previousPickup!==subject.pickFx&&e!=='pickup')sounds.cue('pickup');accum=Math.max(0,accum-STEP);
    if(e==='finish'){finish();finishCarry=accum;accum=0;break;}
    if(e){sounds.cue(e,subject.impact,subject.hitSpot);if(e==='rescue'&&!meet.spectating)cs.ready=false;}
@@ -71,7 +86,7 @@ function loop(stamp){
  const racing=phase==='race',outro=phase==='finish'||phase==='result',menu=phase==='menu';
  const alpha=racing?sat(accum/STEP):outro?sat(finishCarry/STEP):1;
  const W=Math.max(1,root.clientWidth),H=Math.max(1,root.clientHeight);
- if(live()&&!sceneChange&&dt>0&&dt<.16){
+ if((renderer.lite||renderer.graphics.resolution<2)&&live()&&!sceneChange&&dt>0&&dt<.16){
   if(dt>.033){slow++;fastFrames=0;}else{slow=Math.max(0,slow-1);fastFrames=dt<.023?fastFrames+1:0;}
   if(slow>=58&&quality>.76){quality=Math.max(.76,quality-.12);slow=0;}
   if(fastFrames>=160&&quality<1){quality=Math.min(1,quality+.12);fastFrames=0;}
@@ -82,19 +97,36 @@ function loop(stamp){
   renderLiveCast(stamp,frozen?0:Math.min(frameDt,.12),W,H,racing?alpha:1);
   requestAnimationFrame(loop);return;
  }
- const b={...g.b};
- for(const field of ['x','y','z','vx','vz','vy','speed','pitch','omega','slip','jet','nitroLoad','steer','slide','contact','bowLoad','portLoad','starboardLoad','slam','forwardAccel','sideAccel','land','driveBlend','floor'])b[field]=lerp(g.prev[field],g.b[field],alpha);
- b.roll=turn(g.prev.roll,g.b.roll,alpha);b.yaw=turn(g.prev.yaw,g.b.yaw,alpha);b.travel=turn(g.prev.travel,g.b.travel,alpha);b.spin=turn(g.prev.spin,g.b.spin,alpha);b.propSpin=turn(g.prev.propSpin,g.b.propSpin,alpha);
+ const b=focusPose(g,alpha);
  const film=menu?menuSea:g.seaTime-(racing||outro?(1-alpha)*Math.min(STEP,g.t):0);
  lastFilm=film;
  const s=shot(r,b,phase,film,frozen?0:Math.min(frameDt,.12),W,H,cs,g,1-countdown/gridDuration,finishAge);
  const ghost=options.ghost&&racing&&meet?.rule.id==='ghost'?ghostAt(personalBest(),g.t):null;
+ g.showGuide=options.guide&&racing&&!meet?.spectating&&(!meet?.rule.freeRoam||!!meet?.practice);
  renderer.draw(s.cam,PALETTES[index],r,g,s.boat,ghost,film,menu);
  drawInk(s.cam,b,g,film,mode==='race'||mode==='finish'&&finishAge<.4);
  if((live()||mode==='finish')&&stamp-lastHudStamp>=1000/30-.4){hud(s.cam,b);lastHudStamp=stamp;}
  if(!live())h.count.hidden=true;
- sounds.update(b,mode==='race'||mode==='finish'||mode==='result'&&finishAge<3.8);
+ sounds.update(b,mode==='race'||mode==='finish'||mode==='result'&&finishAge<3.8,g);
  requestAnimationFrame(loop);
 }
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(live())pause();renderer=software();if(filmWatch){bindScene(filmWatch.reader.m.r);filmWatch.dirty=true;}else setScene();});
-renderMode();requestAnimationFrame(loop);
+canvas.addEventListener('webglcontextlost',e=>{
+ e.preventDefault();if(live())pause();renderer=software();
+ if(filmWatch){bindScene(filmWatch.reader.m.r);filmWatch.dirty=true;}else setScene();
+ if(mode==='help'&&!jukeboxOpen())paintGraphics();
+});
+// A handbook bookmark opens the map without altering the saved race setup.
+const practiceLink=practiceBookmark(window.location.hash);
+if(practiceLink){
+ index=practiceLink.index;r=courses[index];g=freshTrial(r,menuSea,vehicle);
+}
+renderMode();
+// Present the interactive room before compiling shaders and building scenery.
+requestAnimationFrame(()=>requestAnimationFrame(loop));
+if(practiceLink){
+ const spot=practiceLink.spot;
+ if(r.topology.sections[+spot])mapSection=+spot;
+ setMap(2);
+ const marker=spot&&h.mapArt.querySelector('[data-post="'+spot+'"]');
+ if(marker)choosePost(marker);
+}

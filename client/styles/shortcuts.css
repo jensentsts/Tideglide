@@ -1,0 +1,23 @@
+#tideglide .courseQuick{position:absolute;inset:11px 12px auto;z-index:3;display:flex;justify-content:space-between;pointer-events:none}
+#tideglide .courseArt:is([data-open=yes],:has(.trackTrigger[aria-expanded=true])) .courseQuick{display:none}
+#tideglide .savedSetups,#tideglide .courseQuick>*{display:flex;align-items:center;pointer-events:auto;color:#fff4dc;background:#123039ce;border:1px solid #e0ffed7a;border-radius:5px;backdrop-filter:blur(12px);font-size:13px;line-height:1;font-weight:800;overflow:hidden}
+#tideglide .savedSetups{position:absolute;z-index:2;left:14px;bottom:12px;max-width:calc(100% - 122px)}
+#tideglide :is(.savedSetups,.stepCourse) button,#tideglide .courseQuick .quickPractice{display:flex;align-items:center;justify-content:center;gap:5px;color:inherit;padding:0 9px;height:32px}
+#tideglide .savedSetups button+button{border-left:1px solid #ddf9eb4d;min-width:0}
+#tideglide .savedSetups span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tideglide .savedSetups b,#tideglide .courseQuick .ico{color:#92efd8}
+#tideglide .savedSetups [aria-pressed=true]{background:#194b50;color:#ffdb91}
+#tideglide .savedSetups [aria-pressed=true] svg{fill:currentColor}
+#tideglide .savedSetups :disabled{opacity:.54}
+#tideglide .savedSetups .ico,#tideglide .courseQuick .ico{width:15px;height:15px;flex-shrink:0}
+#tideglide .courseCounter{min-width:47px;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+#tideglide .courseCounter small{color:#c1d7d2;font-size:11px}
+#tideglide .courseQuick .quickPractice{height:34px;padding:0 11px;color:#fff5dc}
+#tideglide :is(.savedSetups,.courseQuick) button:is(:hover,:focus-visible):enabled{background:#27535a;color:white;box-shadow:inset 0 -2px #87efd3}
+#tideglide [data-post]{cursor:pointer;outline:none}
+#tideglide [data-post]:is(:hover,:focus-visible,[aria-pressed=true]) .sensorPick{stroke:#154942;stroke-width:1;fill:#fff3c5}
+#tideglide [data-post][aria-pressed=true] .sensorPick{fill:#ffbf56}
+#tideglide .legend .deviceKey{border:0;width:11px;height:12px;background:var(--key);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+@container course-view (max-height:170px){#tideglide .courseQuick{inset:6px 7px auto}}
+@container course-view (max-height:88px){#tideglide .courseQuick{display:none}}
+@media(max-width:980px),(max-height:530px){#tideglide .savedSetups span{display:none}#tideglide .savedSetups{left:8px;bottom:7px}#tideglide .savedSetups button{padding:0 7px;height:28px}}

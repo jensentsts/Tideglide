@@ -64,6 +64,10 @@ const COURSE_MUSIC_PLACES={
  '林场发卡':{arp:1.38,harmony:1.17,space:.78},
  '山口折返':{counter:1.40,pad:1.26,space:1.36},
  '山麓双线':{harmony:1.34,arp:1.27,space:.82},
+ '松风垭口':{arp:1.22,harmony:1.12,space:.90},
+ '鹰嘴涧':{counter:1.46,arp:1.23,space:1.68},
+ '云顶吊桥':{pad:1.48,counter:1.24,harmony:.85,space:1.40},
+ '林场归途':{harmony:1.34,arp:1.36,pad:.82,space:.85},
  '冰川开阔地':{pad:1.40,arp:.82,space:.72},
  '冰湖大弧':{counter:1.26,space:.82},
  '钟楼大街':{counter:1.37,harmony:1.12,space:1.15},
@@ -585,11 +589,13 @@ class Sound{
   }
   this.playMusic(courseId,restart);
  }
- update(b,live){const c=this.ctx;if(!c||!this.gain||!this.water||!this.hull)return;const now=c.currentTime,sp=sat(b.speed/43),on=this.on&&live;
+ update(b,live,driver=null){const c=this.ctx;if(!c||!this.gain||!this.water||!this.hull)return;const now=c.currentTime,sp=sat(b.speed/43),on=this.on&&live;
   const land=b.land,lateral=sat(Math.abs(b.slip)/.55),wheelLoad=land*b.throttle*(1-sp);
   this.motor.frequency.setTargetAtTime(31+sp*73+b.throttle*(11+12*(1-b.contact))+b.jet*19+wheelLoad*12,now,.065);this.gain.gain.setTargetAtTime(on?.010+.028*sp+.019*b.throttle:0,now,.045);
-  this.filter.frequency.setTargetAtTime(lerp(610+sp*815+b.jet*650+lateral*390,340+390*sp+1850*lateral,land),now,.08);
-  const wash=.075*sp+.13*lateral*sp+.115*b.jet,tire=sp*(.026+.19*lateral);
+  const kind=driver?tireMaterial(driver):b.surface,ice=kind==='ice',loose=kind==='sand'||kind==='snow'||kind==='gravel';
+  const roadBand=ice?1640+2000*lateral:loose?510+720*sp:340+390*sp+1850*lateral;
+  this.filter.frequency.setTargetAtTime(lerp(610+sp*815+b.jet*650+lateral*390,roadBand,land),now,.08);
+  const wash=.075*sp+.13*lateral*sp+.115*b.jet,tire=sp*((loose?.095:ice?.047:.026)+.19*lateral+.05*b.brake);
   this.water.gain.setTargetAtTime(on?lerp(wash,tire,land)*b.contact:0,now,.055);
   this.hull.gain.setTargetAtTime(on?.32*b.slam:0,now,.020);
   this.master.gain.setTargetAtTime(this.on?MASTER_LEVEL:0,now,.025);
@@ -603,11 +609,37 @@ class Sound{
    air.connect(band);band.connect(gain);gain.connect(this.master);bass.connect(low);low.connect(this.master);air.start(t);bass.start(t);air.stop(t+.47);bass.stop(t+.24);
    air.onended=()=>{air.disconnect();band.disconnect();gain.disconnect();};bass.onended=()=>{bass.disconnect();low.disconnect();};return;
   }
-  if(name==='impact'){
+  if(name==='apex'){
+   const c=this.ctx;
+   for(const [delay,hz] of [[0,740],[.072,1109]]){
+    const t=c.currentTime+delay,osc=c.createOscillator(),gain=c.createGain();
+    osc.frequency.value=hz;gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(.045,t+.012);gain.gain.exponentialRampToValueAtTime(.001,t+.20);
+    osc.connect(gain);gain.connect(this.master);osc.start(t);osc.stop(t+.22);
+    osc.onended=()=>{osc.disconnect();gain.disconnect();};
+   }
+   return;
+  }
+  if(name==='switch'){
+   const c=this.ctx,freq=({fan:330,jet:440,kicker:554,crane:185,yard:220})[hit?.kind]||330;
+   this.cue('stamp',strength);
+   for(const [delay,pitch] of [[0,freq],[.073,freq*1.5]]){
+    const t=c.currentTime+delay,s=c.createOscillator(),gain=c.createGain();
+    s.type='triangle';s.frequency.setValueAtTime(pitch*.75,t);s.frequency.exponentialRampToValueAtTime(pitch,t+.038);
+    gain.gain.setValueAtTime(.001,t);gain.gain.exponentialRampToValueAtTime(.114,t+.012);gain.gain.exponentialRampToValueAtTime(.001,t+.27);
+    s.connect(gain);gain.connect(this.master);s.start(t);s.stop(t+.28);
+    s.onended=()=>{s.disconnect();gain.disconnect();};
+   }
+   return;
+  }
+  if(name==='impact'||name==='landing'||name==='scrape'){
    const c=this.ctx,t=c.currentTime,src=c.createBufferSource(),band=c.createBiquadFilter(),vol=c.createGain();
-   const wet=hit?.wet,tail=wet?.29:.16;src.buffer=this.foamNoise;band.type=wet?'lowpass':'bandpass';band.Q.value=wet?.65:1.08;
-   band.frequency.setValueAtTime((wet?1450:3050)+1650*strength,t);band.frequency.exponentialRampToValueAtTime(wet?240:680,t+tail);
-   vol.gain.setValueAtTime(.001,t);vol.gain.exponentialRampToValueAtTime(.13+.25*strength,t+.01);vol.gain.exponentialRampToValueAtTime(.001,t+tail);
+   const wet=hit?.wet,metal=['rail','lock','boom'].includes(hit?.kind),wood=['pier','mooring','buoy'].includes(hit?.kind);
+   const landing=name==='landing',scrape=name==='scrape',tail=scrape?.135:metal?.24:wood?.125:wet?.36:landing?.21:.16;
+   const bandHz=metal?3820:wood?610:wet?1450:landing?430:2190;
+   src.buffer=this.foamNoise;band.type=wet&&!wood?'lowpass':'bandpass';band.Q.value=metal?3.2:wood?2.2:wet?.65:1.08;
+   band.frequency.setValueAtTime(bandHz*(1+.65*strength),t);band.frequency.exponentialRampToValueAtTime(metal?1040:wood||landing?150:wet?240:680,t+tail);
+   const level=scrape?.035+.105*strength:(landing?.05:.13)+.25*strength;
+   vol.gain.setValueAtTime(.001,t);vol.gain.exponentialRampToValueAtTime(level,t+.01);vol.gain.exponentialRampToValueAtTime(.001,t+tail);
    src.connect(band);band.connect(vol);vol.connect(this.master);src.start(t);src.stop(t+tail+.02);src.onended=()=>{src.disconnect();band.disconnect();vol.disconnect();};return;
   }
   if(name==='stamp'){

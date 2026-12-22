@@ -173,8 +173,9 @@ const {
 } = context.musicApi;
 const expectedLanes = ['lead', 'counter', 'harmony', 'arp', 'pad', 'bass', 'drums'];
 
-// 1. Validate ALL 11 course tracks (0..10), 48-bar loop structure, patches, and event integrity
-assert.deepEqual([...TIDE_MUSIC_TRACKS.courseIds], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+// 1. Validate all course tracks, 48-bar loop structure, patches, and event integrity.
+assert.equal(courses.length, 12);
+assert.deepEqual([...TIDE_MUSIC_TRACKS.courseIds], Array.from(courses, r => r.id));
 for (let id = 0; id < courses.length; id++) {
   assert.equal(TIDE_MUSIC_TRACKS.hasTrack(id), true, `course ${id} must have a track`);
   const tr = TIDE_MUSIC_TRACKS.getTrack(id);
@@ -203,6 +204,14 @@ for (let id = 0; id < courses.length; id++) {
 }
 assert.equal(TIDE_MUSIC_TRACKS.hasTrack(99), false);
 assert.equal(TIDE_MUSIC_TRACKS.getTrack(99), null);
+const summit = TIDE_MUSIC_TRACKS.getTrack(11);
+assert.equal(summit.name, courses[11].name);
+assert.equal(summit.style, '云上回信');
+const opening = tr => tr.events.filter(ev => ev.lane === 'lead' && ev.timeBeats < 32).map(ev => ev.hz);
+assert.notDeepEqual(opening(summit), opening(TIDE_MUSIC_TRACKS.getTrack(8)));
+assert.deepEqual([...new Set(summit.events.filter(ev => ev.lane === 'lead').map(ev => ev.patch))].sort(),
+  ['fiddle', 'fluteLead', 'mandolin']);
+assert.equal(JSON.stringify(require('../music-preview/render-wav.cjs').ALL_TRACKS[11].events), JSON.stringify(summit.events));
 
 // 2. Persist the song and volume without exposing per-stem switches.
 assert.equal(readSettings().music, true);
@@ -213,7 +222,9 @@ assert.equal(readSettings().musicVolume, 80);
 storage.set('tideglide.v1.settings', JSON.stringify({song:0,musicVolume:0}));
 assert.equal(readSettings().song, 0);
 assert.equal(readSettings().musicVolume, 0);
-storage.set('tideglide.v1.settings', JSON.stringify({song:11,musicVolume:200}));
+storage.set('tideglide.v1.settings', JSON.stringify({song:11,musicVolume:80}));
+assert.equal(readSettings().song, 11);
+storage.set('tideglide.v1.settings', JSON.stringify({song:12,musicVolume:200}));
 assert.equal(readSettings().song, null);
 assert.equal(readSettings().musicVolume, 80);
 storage.clear();
@@ -277,8 +288,8 @@ let st = applyRaceDirector();
 assert.equal(st.effectiveLanes.lead, 1);
 for (const lane of expectedLanes) assert.equal(st.effectiveLanes[lane], 1);
 
-// Drive off-track for 1.5s (half of 3s countdown): ONLY lead fades down rapidly; other 6 stems stay at 1.0
-for (let i = 0; i < Math.round(1.5 / STEP); i++) updateBoundary(racer, outside, STEP);
+// Drive off-track for half the off-track window: ONLY lead fades down rapidly; other 6 stems stay at 1.0
+for (let i = 0; i < Math.round(boundarySeconds * .5 / STEP); i++) updateBoundary(racer, outside, STEP);
 st = applyRaceDirector();
 assert.ok(st.effectiveLanes.lead < 0.25 && st.effectiveLanes.lead > 0.05, `mid-countdown lead should fade rapidly, got ${st.effectiveLanes.lead}`);
 for (const lane of ['counter', 'harmony', 'arp', 'pad', 'bass', 'drums']) {
@@ -294,11 +305,11 @@ for (let i = 0; i < Math.round(0.30 / STEP); i++) updateBoundary(racer, inside, 
 st = applyRaceDirector();
 assert.equal(st.effectiveLanes.lead, 1, 'fully returning to track must restore lead to 1.0');
 
-// Drive off-track for 2.2s -> trigger ESC PAUSE -> trigger ESC RESUME (must NOT restore lead to 1.0!)
-for (let i = 0; i < Math.round(2.2 / STEP); i++) updateBoundary(racer, outside, STEP);
+// Drive off-track for three quarters of the window -> trigger ESC PAUSE -> trigger ESC RESUME (must NOT restore lead to 1.0!)
+for (let i = 0; i < Math.round(boundarySeconds * .75 / STEP); i++) updateBoundary(racer, outside, STEP);
 const prePauseState = applyRaceDirector();
 const prePauseLead = prePauseState.effectiveLanes.lead;
-assert.ok(prePauseLead < 0.12, `at 2.2s off-track lead should be nearly silent, got ${prePauseLead}`);
+assert.ok(prePauseLead < 0.12, `late in the off-track window lead should be nearly silent, got ${prePauseLead}`);
 
 // Enter ESC Pause: keep ONLY drums, bass, pad; HARD CUT lead, counter, harmony, arp!
 const cutBefore = {
@@ -349,7 +360,7 @@ updateBoundary(racer, outside, STEP * 4);
 applyRaceDirector(false);
 assert.ok(s.laneBuses.lead.dry.gain.targets.at(-1).tau <= 0.03, 'lead after ESC resume window must resume rapid off-track tracking');
 
-// Finish 3s off-track countdown -> recover() teleport -> lead swells back coupled to respawnProtection (1.65s)!
+// Finish 5s off-track countdown -> recover() teleport -> lead swells back coupled to respawnProtection (1.65s)!
 let rescued = false;
 for (let i = 0; i < 200 && !rescued; i++) rescued = updateBoundary(racer, outside, STEP);
 assert.equal(rescued, true, 'car should hit boundary rescue');
@@ -426,7 +437,7 @@ koMeet.racers[0].lapDistance = 50; // now 4th of 4 active
 assert.equal(isBottomQuarterRank(koMeet.racers[0], koMeet), true, '4th of 4 active in knockout is bottom 25%');
 
 // Combined with off-track + ESC pause/resume: bass/drums stay heavy when racing, calm in pause, restored on resume!
-for (let i = 0; i < Math.round(1.5 / STEP); i++) updateBoundary(racer, outside, STEP);
+for (let i = 0; i < Math.round(boundarySeconds * .5 / STEP); i++) updateBoundary(racer, outside, STEP);
 st = applyRaceDirector();
 assert.ok(st.effectiveLanes.lead < 0.25, 'off-track still ducks lead while in bottom 25%');
 assert.equal(st.effectiveLanes.bass, 1.42);
@@ -538,10 +549,11 @@ assert.equal(aural.getMusicState().effectiveLanes.arp,1);
 assert.ok(courseMusicPlace({r:courses[10],progress:0,line:'millstream'}).pad>1);
 aural.stopMusic();
 
-// 6. Verify single-file offline export bundles all 11 tracks & new director features
+// 6. Verify single-file offline export bundles all tracks & new director features
 const offlineHtml = offlinePage();
+assert.ok(offlineHtml.includes(summit.style));
 for (const token of ['TideMusicEngine', 'TIDE_MUSIC_COASTAL', 'TIDE_MUSIC_PEAKS', 'TIDE_MUSIC_TRACKS', 'isBottomQuarterRank', 'computeRaceMusicState', '_playStartLight']) {
   assert.ok(offlineHtml.includes(token), `offline export must include ${token}`);
 }
 
-console.log('All 11 tracks, countdown music + 4 start-light cues, off-track/recovery lead coupling, bottom-25% bass/drums boost, ESC 3-stem pause/resume, and internal stem overrides passed.');
+console.log(`All ${courses.length} tracks, countdown music + 4 start-light cues, off-track/recovery lead coupling, bottom-25% bass/drums boost, ESC 3-stem pause/resume, and internal stem overrides passed.`);

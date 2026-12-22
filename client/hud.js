@@ -33,8 +33,38 @@ function updateLapCue(){
  lapCue.parked=settled;
 }
 function prizeGlyph(item){return '<svg viewBox="-14 -14 28 28" aria-hidden="true"><path fill="'+prizeInk[item]+'" stroke="#203d44" stroke-width="1.1" stroke-linejoin="round" d="'+prizePaths[item]+'"/><path fill="none" stroke="#f7f2cc" stroke-width=".65" d="'+prizeDetail[item]+'"/></svg>';}
+function activePrizes(m,a){
+ const list=[];
+ const add=(kind,left,hit=false)=>{
+  if(left<=0)return;
+  const old=list.find(p=>p.kind===kind&&p.hit===hit);
+  if(old)old.left=Math.max(old.left,left);
+  else list.push({kind,left:sat(left),hit});
+ };
+ add('shield',a.shield/shieldDuration);
+ add('flash',a.flash/1.75,true);
+ if(a.surfaceLabel!=='蒸汽'||a.surfaceUntil<a.seaTime)add('smoke',a.fog/.88,true);
+ for(const fx of m.itemEffects)if(fx.slot===a.slot&&fx.mode!=='miss')
+  add(fx.kind,1-(m.time-fx.born)/fx.life,fx.mode==='hit');
+ for(const f of m.fields)if(f.owner===a.slot&&f.hitAt==null){
+  const life=f.kind==='arc'?.34:f.kind==='ray'?fieldLife(f.kind)-.28:fieldLife(f.kind);
+  add(f.kind,1-(m.time-f.born)/life);
+ }
+ for(const p of m.pulses)if(p.owner===a.slot)add('flash',1-p.age/.53);
+ return list;
+}
+function showActivePrizes(m,a){
+ const rack=h.itemkey.querySelector('.activePrizes'),list=activePrizes(m,a);
+ const key=list.map(p=>p.kind+Number(p.hit)).join('.');
+ if(rack.dataset.active!==key){
+  rack.dataset.active=key;
+  rack.innerHTML=list.map(p=>'<span class="'+(p.hit?'struck':'running')+'" style="--prize:'+prizeInk[p.kind]+'">'+prizeGlyph(p.kind)+'</span>').join('');
+ }
+ list.forEach((p,i)=>rack.children[i].style.setProperty('--left',Math.ceil(p.left*100)+'%'));
+}
 function updateItemRack(){
- h.itemkey.hidden=meet.rule.grid===1||mode!=='race';if(h.itemkey.hidden)return;
+ h.itemkey.hidden=mode!=='race'||(meet.rule.grid===1&&!(meet.practice?.item&&g.item));if(h.itemkey.hidden)return;
+ showActivePrizes(meet,g);
  const moving=meet.time<g.nextItemAt,slots=[h.primarySlot,h.reserveSlot],items=[g.item,g.reserveItem];
  const accessible='使用道具，1 号位'+(ITEMS[g.item]||'空')+'，2 号位'+(ITEMS[g.reserveItem]||'空');
  if(h.itemkey.getAttribute('aria-label')!==accessible){h.itemkey.setAttribute('aria-label',accessible);h.itemkey.title=accessible;}
@@ -66,14 +96,14 @@ function lapReadout(rule,completed){
 }
 function updateRacePosition(){
  const rule=meet.rule,rank=standings(meet).indexOf(g)+1;
- h.place.hidden=rule.grid===1&&!rule.freeRoam;
+ h.place.hidden=rule.grid===1&&(!rule.freeRoam||!!meet.practice);
  if(!h.place.hidden){
   if(lastRank&&rank!==lastRank){const change=lastRank-rank;h.place.dataset.direction=change>0?'up':'down';h.rankChange.textContent=(change>0?'▲':'▼')+Math.abs(change);rankAt=g.seaTime;
    if(!reduceMotion)h.rankValue.animate?.([{translate:'0 4px',opacity:.70},{translate:'0 0',opacity:1}],{duration:175});}
   if(rank!==lastRank){h.rankValue.textContent=String(rank);rankChip.dataset.rank=String(rank);h.place.setAttribute('aria-label','第 '+rank+' 名，共 '+rule.grid+' 名');}
   h.rankField.textContent='/ '+rule.grid;h.rankChange.hidden=g.seaTime-rankAt>1.35;lastRank=rank;
  }else if(rankChip.dataset.rank){delete rankChip.dataset.rank;}
- h.lapcount.textContent=rule.id==='drift'?g.driftPoints+' 分'+(g.pendingPoints>=1?'　+'+Math.floor(g.pendingPoints):''):lapReadout(rule,g.laps);
+ h.lapcount.textContent=meet.practice?'赛段练习':rule.id==='drift'?g.driftPoints+' 分'+(g.pendingPoints>=1?'　+'+Math.floor(g.pendingPoints):''):lapReadout(rule,g.laps);
  h.ticks.style.setProperty('--distance',100*(g.done&&g.finishTime!==null?1:sat(g.lapDistance/r.length))+'%');
 }
 function hud(v,b){
@@ -95,16 +125,8 @@ function hud(v,b){
  const remainRace=cut?meet.nextCut-meet.time:meet.deadline-meet.time;
  h.clockbar.style.width=(mode==='race'&&(cut||timed)&&remainRace<=10?100*sat(remainRace/10):0)+'%';
  const urgent=mode==='race'&&(cut||timed)&&remainRace<=10?'yes':'no';if(timeChip.dataset.urgent!==urgent)timeChip.dataset.urgent=urgent;
- const kmh=Math.max(0,Math.round(b.speed*3.6)),needle=sat(kmh/dialLimit);
- if(h.speed.textContent!==String(kmh)){h.speed.textContent=String(kmh);speedArc.setAttribute('stroke-dasharray',(100*needle).toFixed(1)+' 100');speedNeedle.setAttribute('transform','rotate('+(-116+dialSweep*needle).toFixed(1)+' 110 103)');}
- const reverse=b.reverse?'yes':'no';if(instrument.dataset.reverse!==reverse)instrument.dataset.reverse=reverse;
- const firing=b.jet>.3?'yes':'no';if(instrument.dataset.firing!==firing)instrument.dataset.firing=firing;
- const supply=Math.round(100*g.energy),banked=Math.round(100*sat(g.energy+g.bank));
- if(h.energy.textContent!==supply+'%'){h.energy.textContent=supply+'%';h.fill.setAttribute('stroke-dasharray',supply+' 100');}
- if(instrument.dataset.reserve!==String(banked)){instrument.dataset.reserve=String(banked);h.bank.setAttribute('stroke-dasharray',banked+' 100');}
+ paintRaceDial(instrument,g,b);
  updateItemRack();
- const boostText=g.miniTimer>0?(g.seaTime<g.launchUntil?'起步小喷':'出弯小喷'):g.bank>=.065?'小喷就绪':g.bank>.025?'漂移蓄能':b.jet>.25?'氮气加速':'氮气';
- if(h.boostname.textContent!==boostText)h.boostname.textContent=boostText;
  if(elapsed-lastMap>=.05||lastMap<0){drawMap(h.livemap,r,b,meet);lastMap=elapsed;}
  if(mode==='finish'){h.target.hidden=h.count.hidden=true;h.notice.hidden=!h.lapBanner.hidden;h.notice.textContent=meet.reason;return;}
  const remainingMetres=r.length-g.progress,nearFinish=remainingMetres<90&&g.lapDistance>r.length*.82;

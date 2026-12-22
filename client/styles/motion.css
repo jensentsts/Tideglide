@@ -31,7 +31,7 @@
 #tideglide .lapTitle{display:block;white-space:nowrap;font-size:clamp(17px,min(2.7cqw,5.8cqh),42px);font-weight:950;line-height:1.14;letter-spacing:-.035em}
 #tideglide .lapDetail{display:block;font:700 clamp(10px,1.04cqw,17px)/1.45 Bahnschrift,'Microsoft YaHei UI',sans-serif;color:#cbe1d2;white-space:nowrap;font-variant-numeric:tabular-nums}
 #tideglide .lapSpoken{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
-#tideglide .gauges{border-bottom:3px solid #ff945d}#tideglide .timechip{border-top:2px solid #8eb3a2}#tideglide .overlay .sheet{border-top:4px solid #ff905a;border-radius:3px 16px 3px 3px;box-shadow:0 6px 25px #04191e80}
+#tideglide .timechip{border-top:2px solid #8eb3a2}#tideglide .overlay .sheet{border-top:4px solid #ff905a;border-radius:3px 16px 3px 3px;box-shadow:0 6px 25px #04191e80}
 #tideglide .boundary{top:25%;bottom:auto;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:0;background:none;border:0;box-shadow:none;text-shadow:1px 2px 2px #21323c}
 #tideglide .boundary>svg{width:clamp(32px,4.1cqw,65px);height:auto;filter:drop-shadow(0 2px 1px #1a3538)}#tideglide .boundary>div{display:grid;grid-template-columns:auto auto;align-items:center;gap:7px}
 #tideglide .boundarylabel{order:2;writing-mode:vertical-rl;font-size:clamp(11px,1cqw,17px);letter-spacing:.12em;color:#fff1ce}

@@ -133,12 +133,17 @@ function routeControls(e, racer, fork, inTraffic) {
     const entrySpeed = racer.progress < fork.start + 32 ? Math.sqrt(entry ** 2 + 2 * 19 * approach) : Infinity;
     const cornerSpeed = e.readLine(course, aim).speed * (inTraffic ? .92 : 1.04);
     brake = Math.max(0, Math.min(.9, (car.speed - Math.min(entrySpeed, cornerSpeed)) / 9));
+  } else if (course.summit) {
+    // Brake for blind mountain hairpins on both the main and the cut.
+    // Compare driven splits, not time spent pinned to a rail.
+    const target = e.readLine(course, aim).speed;
+    brake = Math.max(0, Math.min(1, (car.speed - target) / 9));
   }
   return {
     brake, gas: brake > .2 ? .35 : 1,
     steer: Math.max(-1, Math.min(1, angle * 2.4 - car.omega * .22)),
     drift: !alley && Math.abs(angle) > (inTraffic ? .38 : .43),
-    boost: inTraffic && !alley && Math.abs(angle) < .17 && racer.energy > .2
+    boost: inTraffic && !alley && !brake && Math.abs(angle) < .17 && (racer.nitroOn ? racer.energy > .2 : racer.energy >= .7)
   };
 }
 
@@ -153,7 +158,7 @@ function raceForks(e, course) {
   }
   const bots = new Set();
   const visits = new Set();
-  for (let step = 0; !meet.over && step < 120 * 120; step++) {
+  for (let step = 0; !meet.over && step < 120 * course.medals[2]; step++) {
     const fork = course.topology.branches.find(b => player.progress >= b.start - 65 && player.progress < b.end);
     e.tickMeet(meet, routeControls(e, player, fork, true));
     const driven = course.topology.lines.get(player.line);
@@ -167,9 +172,9 @@ function raceForks(e, course) {
     assert.ok(visits.has(b.id), b.name + ' must race the middle of the fork');
   }
 }
-function checkForkPace(e,course,fork){
+function checkForkPace(e,course,fork,vehicle=1){
   function drive(line){
-    const meet=e.makeMeet(course,1,e.FORMATS[2]),a=meet.racers[0],b=a.b,s=fork.start-35,q=course.at(s);
+    const meet=e.makeMeet(course,vehicle,e.FORMATS[2]),a=meet.racers[0],b=a.b,s=fork.start-35,q=course.at(s);
     const speed=q.kind==='water'?a.model.water:a.model.land;
     Object.assign(b,{x:q.x,y:Math.max(0,q.h)+.4,z:q.z,yaw:q.yaw,travel:q.yaw,speed,vx:q.fx*speed,vz:q.fz*speed,supportHeight:null});
     Object.assign(a,{progress:s,safe:s,lapDistance:s,energy:.18});
@@ -182,7 +187,20 @@ function checkForkPace(e,course,fork){
     return meet.time;
   }
   const main=drive('main'),branch=drive(fork.id);
-  assert.ok(main-branch>.25,fork.name+' needs a measurable return on a clean run');
+  // Alternate lines can trade time for room or energy. No free multi-second bypass.
+  assert.ok(Math.abs(main-branch)<Math.min(2,main*.15),fork.name+' car '+vehicle+' splits '+main+' / '+branch);
+  assert.ok(fork.length>(fork.end-fork.start)*.79,fork.name+' skips too much road');
+  const turning=(length,at)=>{
+    let yaw=at(0).yaw,sum=0;
+    for(let s=4;s<=length;s+=4){
+      const next=at(s).yaw;
+      sum+=Math.abs(Math.atan2(Math.sin(next-yaw),Math.cos(next-yaw)));yaw=next;
+    }
+    return sum;
+  };
+  const original=turning(fork.end-fork.start,d=>course.at(fork.start+d));
+  const alternate=turning(fork.length,d=>fork.at(fork.stationAtMetres(d)));
+  assert.ok(alternate>original*.85,fork.name+' bypasses too much turning');
   return (main-branch).toFixed(2);
 }
 
@@ -219,7 +237,10 @@ module.exports = function checkRoomAndRoutes(e) {
     checkNetwork(e, course);
     checkRoadGeometry(e, course);
     if (course.topology.branches.length) raceForks(e, course);
-    for(const fork of course.topology.branches)console.log(fork.name,'clean run saved',checkForkPace(e,course,fork),'s');
+    for(const fork of course.topology.branches){
+      const times=e.VEHICLES.map((_,i)=>checkForkPace(e,course,fork,i));
+      console.log(fork.name,'main minus alternate',times.join(' '),'s');
+    }
   }
   checkShowroom(e);
   const forkCount=e.courses.reduce((sum,course)=>sum+course.topology.branches.length,0);

@@ -1,4 +1,4 @@
-const {ALL_TRACKS,fileNames}=require('./music-preview/render-wav.cjs');
+const {ALL_TRACKS,fileNames}=require('../music-preview/render-wav.cjs');
 const fs=require('fs'),run=(...args)=>require('child_process').execFileSync('ffmpeg',['-loglevel','error','-y',...args]);
 const list=[],chapters=[];
 fs.mkdirSync('mix',{recursive:true});
@@ -16,4 +16,4 @@ for(const t of ALL_TRACKS){
 }
 fs.writeFileSync('Themes.txt',chapters.join('\n'));
 fs.writeFileSync('mix/list.txt',list.join('\n'));
-run('-f','concat','-safe','0','-i','mix/list.txt','-metadata','title=掠潮 · 十一条赛道','-b:a','192k','Tideglide-Final.mp3');
+run('-f','concat','-safe','0','-i','mix/list.txt','-metadata','title=掠潮 · '+ALL_TRACKS.length+' 条赛道','-b:a','192k','Tideglide-Final.mp3');

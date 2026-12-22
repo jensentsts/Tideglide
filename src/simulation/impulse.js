@@ -23,3 +23,34 @@ function contactFriction(b){
 function yawInverse(model){
  return 1/(model.mass*(4*model.width**2+30.25*model.length**2)/12);
 }
+// A rigid roadside surface sheds the inward component. A shallow brush
+// loads the tyres against the wall, so the nose tracks it without spinning.
+// Floating markers and other vehicles still exchange a full two-body impulse.
+function roadImpact(a,c,kind){
+ const b=a.b,{nx,nz}=c,normal=b.vx*nx+b.vz*nz,slide=b.vz*nx-b.vx*nz;
+ const speed=Math.hypot(normal,slide),ratio=Math.max(0,-normal)/Math.max(1,speed);
+ const load=smooth01((ratio-.12)/.50),glance=ratio<.245&&Math.abs(slide)>8&&!b.tumbling;
+ // When pinned nose first, the steerable wheels need some lock even at
+ // crawling speed. Release the extra authority as soon as the nose clears.
+ if(!b.flight&&normal<0&&(Math.sin(b.yaw)*nx-Math.cos(b.yaw)*nz)<-.63)b.pinnedUntil=a.seaTime+.38;
+ // Paint brushes slide freely. Once the sidewall is squeezed against
+ // a guard the tyre scrubs speed even if the blow is still oblique.
+ const scrub=kind==='rail'?smooth01((ratio-.08)/.17):load;
+ const friction=(kind==='rail'?.032:.058)+scrub*contactFriction(b)*.79;
+ const hit=solveContact(b,null,c,1/a.model.mass,0,yawInverse(a.model)*(.06+.24*load),0,.025+.29*load,friction);
+ if(hit.normal>0){
+  b.omega=clamp(b.omega,-2.8,2.8);
+  if(glance&&!b.flight){
+   const tangent=Math.atan2(-nz*Math.sign(slide),-nx*Math.sign(slide));
+   const error=wrap(tangent-motionHeading(b));
+   if(Math.abs(error)<.65)b.omega=lerp(b.omega,clamp(error*9,-1.8,1.8),.43);
+  }
+ }
+ hit.scrape=glance;
+ if(glance&&normal<.5&&a.seaTime-(a.hitSpot?.t??-Infinity)>(a.hitSpot?.scrape?.065:.18)){
+  a.hitSpot={kind,x:c.x,y:c.y??b.y+.31,z:c.z,nx,nz,wet:false,scrape:true,
+   strength:clamp(.24+Math.abs(slide)*.012+.016*hit.closing,.32,.93),
+   vx:-nz*slide,vz:nx*slide,t:a.seaTime};
+ }
+ return hit;
+}

@@ -1,10 +1,19 @@
 function getStorage(){try{return window.localStorage;}catch(_){return null;}}
 const disk=getStorage(),prefix='tideglide.v1.';
+const graphicsLabels={resolution:'分辨率',clouds:'云雾',shadows:'阴影',foliage:'植被',surface:'地表材质',reflection:'水面反射'};
+function graphicsProfile(values,level=1){
+ return Object.fromEntries(Object.keys(graphicsLabels).map(key=>{
+  const v=values?.[key];
+  return [key,Number.isInteger(v)&&v>=0&&v<=2?v:level];
+ }));
+}
 function readSettings(){let o={};try{o=JSON.parse(disk.getItem(prefix+'settings')||'{}')||{};}catch(_){}
  const pick=(v,size,fallback)=>Number.isInteger(v)&&v>=0&&v<size?v:fallback;
  return {players:Number.isInteger(o.players)?clamp(o.players,1,roomLimits.maxPlayers):null,homeDriver:driversById.has(o.homeDriver)?o.homeDriver:null,rivals:Array.from({length:clamp(Array.isArray(o.rivals)?o.rivals.length:5,5,roomLimits.maxPlayers-1)},(_,i)=>rivalSetup(o.rivals,i+1)),
+  difficulty:normalizeDifficulty(o.difficulty),
   sound:o.sound!==false,music:o.music!==false,song:pick(o.song,courses.length,null),musicVolume:pick(o.musicVolume,101,DEFAULT_MUSIC_VOLUME),
-  ghost:o.ghost!==false,auto:typeof o.auto==='boolean'?o.auto:!!window.matchMedia?.('(pointer: coarse)').matches,sensitivity:clamp(Number(o.sensitivity)||1,.8,1.2),track:pick(o.track,courses.length,3),car:pick(o.car,VEHICLES.length,1),rule:pick(o.rule,FORMATS.length,0)};}
+  graphics:graphicsProfile(o.graphics,!o.graphics&&o.sharp===true?2:1),
+  rumble:o.rumble!==false,guide:o.guide!==false,ghost:o.ghost!==false,auto:typeof o.auto==='boolean'?o.auto:!!window.matchMedia?.('(pointer: coarse)').matches,sensitivity:clamp(Number(o.sensitivity)||1,.8,1.2),track:pick(o.track,courses.length,3),car:pick(o.car,VEHICLES.length,1),rule:pick(o.rule,FORMATS.length,0)};}
 function storeSettings(s){try{disk.setItem(prefix+'settings',JSON.stringify(s));}catch(_){}}
 function validRecord(o,r){
  if(!o||![1,2,3].includes(o.ver)||o.course!==r.id||!Number.isFinite(o.time)||o.time<=5||o.time>=7000)return false;

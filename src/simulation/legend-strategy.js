@@ -67,7 +67,7 @@ function raceHorizon(a,m,line,contest){
    const eta=d/Math.max(10,b.speed),reach=1+eta*(3.8+model.steer*1.8);
    const halfWidth=f.express?.84*f.w:f.supply?.70*f.w:4.5;
    if(Math.abs(f.lane-(a.local?.side??0))>halfWidth+reach||m.time+eta<(a.cool.get(f.id)??0))continue;
-   seen.add(f.id);pad=f.express?3.2:f.supply?2.3:f.upper?2:1.25;supply=f.supply?.54:f.upper?.38:0;express=!!f.express;
+   seen.add(f.id);pad=padDuration(f);supply=f.supply?.54:f.upper?.38:0;express=!!f.express;
   }
   const drive=Number(road),seconds=step/Math.max(12,b.speed);
   if(drive!==lastDrive){neutralTime=(drive?.62:.70)*Math.sqrt(.72+.28*model.mass);lastDrive=drive;}
@@ -87,9 +87,9 @@ function planLegend(a,m,line){
   road.length=Math.max(1,Math.ceil(remaining/step));
   road.at(-1).step=remaining-step*(road.length-1);
  }
- const master=ai.level==='legend',score=m.rule.id==='drift',mass=.66+.34*a.model.mass,power=a.model.power/mass;
+ const legend=ai.level==='legend',score=m.rule.id==='drift',mass=.66+.34*a.model.mass,power=a.model.power/mass;
  // Keep distinct grip, slide and boost alternatives alive through an apex.
- let beam=[{v:b.speed,e:a.energy,bank:a.bank,slide:b.slide>.5,boost:a.boosting,mini:a.miniTimer,jet:a.turbo,
+ let beam=[{v:b.speed,e:a.energy,bank:a.bank,slide:b.slide>.5,boost:!!a.nitroOn,mini:a.miniTimer,jet:a.turbo,
   express:Math.max(0,a.expressUntil-a.seaTime),cost:0,first:0,second:0,dir:Math.sign(b.slip)}];
  for(const [i,q] of road.entries()){
   const best=[];
@@ -98,30 +98,33 @@ function planLegend(a,m,line){
    const linked=q.wide&&q.k<.006&&(p.e<.56||score);
    const cruise=!score&&!linked&&q.k<.0055&&(p.bank<.018||p.bank>=.065);
    if(drift&&(q.alley||p.v<13||cruise))continue;
-   if(nitro&&(p.e<.055||free||p.mini>.16))continue;
-   const slipAngle=drift?Math.min(.86,q.k*p.v/(q.ice?1.04:2.18)+(linked?(master?.32:.22):0)):0;
+   if(nitro&&(p.e<(p.boost?.055:nitroIgnition)||free||p.mini>.16))continue;
+   const slipAngle=drift?Math.min(.86,q.k*p.v/(q.ice?1.04:2.18)+(linked?(legend?.32:.22):0)):0;
    const slip=sat(slipAngle/.48);
-   const released=p.slide&&!drift,reward=released&&p.bank>=.065?p.bank:0;
-   const mini=Math.max(p.mini,reward&&!nitro?.29+.30*sat((reward-.065)/.23):0);
-   const thrust=free||nitro?1:mini>0?.64:0,cap=q.top*(1+.51*thrust)*(p.express>0?1.19:1);
+   // Estimate the next linked release using the active chain. A nitro
+   // ignition still banks the slide but precludes the free mini boost.
+   const released=p.slide&&!drift,reward=released&&p.bank>=driftReady?p.bank:0;
+   const link=Math.min(2,a.chain);
+   const mini=Math.max(p.mini,reward&&!nitro?.44+.22*link+.26*sat((reward-driftReady)/.24):0);
+   const thrust=free||nitro?1:mini>0?.69+.12*link:0,cap=q.top*(1+.69*thrust)*(p.express>0?1.19:1);
    const limit=Math.min(cap,q.corner*(drift?1.11:1)),fast=p.v>limit;
    const rate=fast?(p.v>q.corner+2?22:5.1+Math.max(0,p.v-cap)*.52):power*(thrust?(19+(nitro&&!p.boost?7:0))*(1-.28*q.disconnected):10*(1-q.disconnected));
    const lateralDrag=p.v*Math.sin(slipAngle)*.14;
    const v=Math.max(0,p.v+clamp(limit-p.v,-rate*dt,rate*dt)-lateralDrag*dt);
    const duration=2*q.step/Math.max(8,v+p.v);
-   const bank=drift?Math.min(.58,p.bank+dt*.40*slip*(p.slide?1:.70)):0;
-   const reserve=clamp(p.e+reward+q.supply+(nitro?-dt*.32-(p.boost?0:.035):free?0:dt*nitroRefill),0,1);
+   const bank=drift?Math.min(.58,p.bank+dt*.59*slip*(p.slide?1:.70)):0;
+   const reserve=clamp(p.e+(reward?reward+.035+.045*link:0)+q.supply+(nitro?-dt*.32-(p.boost?0:.035):free?0:dt*nitroRefill),0,1);
    const reversing=p.slide&&drift&&q.k>.005&&q.dir*p.dir<0;
    let cost=p.cost+duration+dt*(drift?(linked?.042:.014)+.045*slip*slip:0)+(reversing?.065:0)+dt*(drift&&q.fight?.055:0);
    if(score)cost-=dt*slip*.37;
    if(q.fight&&nitro&&!fast)cost-=dt*(contest.intent==='pass'?.17:.12);
    if(nitro&&p.e<.12)cost+=.065;
-   const chargeWorth=finish?.12*(1-i/road.length):ai.urgent?.38:q.supply?.42:master?1.44:1.12;
+   const chargeWorth=finish?.12*(1-i/road.length):ai.urgent?.38:q.supply?.42:legend?1.16:1.12;
    const charge=reserve+Math.min(1-reserve,Math.min(.23,bank)*.78);
    const reserveValue=Math.min(charge,.36)+.60*clamp(charge-.36,0,.37)+.22*Math.max(0,charge-.73);
    const value=cost-reserveValue*chargeWorth-v*.026-Math.min(.7,mini)*.15;
    const next={v,e:reserve,bank,slide:drift,boost:nitro,mini:Math.max(0,mini-dt),jet:Math.max(q.pad,p.jet-dt),
-    express:q.express?3.2:Math.max(0,p.express-dt),cost,first:i===0?code:p.first,second:i===1?code:p.second,dir:q.k>.004?q.dir:p.dir,value};
+    express:q.express?q.pad:Math.max(0,p.express-dt),cost,first:i===0?code:p.first,second:i===1?code:p.second,dir:q.k>.004?q.dir:p.dir,value};
    const duplicate=best.findIndex(x=>x.slide===drift&&x.boost===nitro&&Math.abs(x.e-reserve)<.09&&Math.abs(x.v-v)<2.4);
    if(duplicate<0)best.push(next);else if(value<best[duplicate].value)best[duplicate]=next;
   }

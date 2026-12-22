@@ -28,7 +28,8 @@ function roaming(){
  const ui=hudFor(m);ui.updateRacePosition();ui.announceLap();
  assert.equal(ui.h.place.hidden,false);assert.equal(ui.h.rankValue.textContent,'1');assert.equal(ui.h.rankField.textContent,'/ 1');
  assert.equal(ui.h.lapcount.textContent,'第 304 圈');assert.equal(ui.h.lapDigit.textContent,'303');assert.equal(ui.h.lapDetail.textContent,'1:08.00');
- const race=e.makeMeet(r,1,e.FORMATS[0]);Object.assign(race.racers[0].b,{x:away,z:r.bounds[3]+120});for(let i=0;i<120*4;i++)e.tickMeet(race,{});
+ const race=e.makeMeet(r,1,e.FORMATS[0]);Object.assign(race.racers[0].b,{x:away,z:r.bounds[3]+120});for(let i=0;i<120*5-1;i++)e.tickMeet(race,{});
+ assert.equal(race.racers[0].penalty,0);e.tickMeet(race,{});
  assert.equal(race.racers[0].penalty,2);
 }
 function hudFor(meet){
@@ -100,4 +101,4 @@ function interactions(){
  assert.equal(rack.wheel(100,0,100),false);assert.equal(rack.activate(null),false);
 }
 roaming();positions();grids();replayAndItems();interactions();
-console.log('Free driving, voluntary return, 11 tracks × 2 full 99-seat grids, 99-seat replay, rolling film, high-slot item hits and contextual controls passed.');
+console.log('Free driving, voluntary return, '+e.courses.length+' tracks × 2 full 99-seat grids, 99-seat replay, rolling film, high-slot item hits and contextual controls passed.');

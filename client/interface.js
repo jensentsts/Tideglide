@@ -17,14 +17,14 @@ let slow=0,fastFrames=0,quality=1,lastMap=-1,lastCount='',feedback='',feedbackUn
 let steerPriority=1,held=new Set(),touchMap=new Map(),touch=!!window.matchMedia?.('(pointer: coarse)').matches;
 const touchEnabled=()=>{root.dataset.touch=touch?'yes':'no';};touchEnabled();
 const live=()=>mode==='race'||mode==='countdown';
-const h=Object.fromEntries(['paddock','roomScenery','mast','roomBody','showroom','stage','modelStage','carname','cartype','specs','garageDrawer','garageGrid','changeCar','cardDeck','courseArt','cover','routeThumb','cardRoute','mapFold','trackname','trackmeta','ruleicon','rulename','rulehint','trackGrid','formatGrid','entrantList','gridcount','best','mapZoom','mapTitle','mapArt','mapPlot','mapProfile','zoomValue','mapInfo','sectionList','legend','lapBanner','lapTitle','lapDetail','lapDigit','lapContent','lapSpoken','rankValue','rankField','rankChange','hud','touch','overlay','sheet','hudname','lapcount','ticks','timer','target','notice','count','speed','energy','fill','bank','boostname','livemap','soundbtn','place','timelabel','itemkey','primarySlot','reserveSlot','boundary','boundaryarc','boundaryarrow','boundarytime','boundarylabel','clockbar','gridlights','gosign','ink'].map(k=>[k,$('.'+k)]));
+const h=Object.fromEntries(['paddock','roomScenery','mast','roomBody','showroom','stage','modelStage','carname','cartype','specs','garageDrawer','garageGrid','changeCar','cardDeck','courseArt','cover','routeThumb','cardRoute','mapFold','trackname','trackmeta','ruleicon','rulename','rulehint','trackGrid','formatGrid','entrantList','gridcount','best','mapZoom','mapTitle','mapArt','mapPlot','mapProfile','zoomValue','mapInfo','sectionList','legend','lapBanner','lapTitle','lapDetail','lapDigit','lapContent','lapSpoken','rankValue','rankField','rankChange','hud','touch','overlay','sheet','hudname','lapcount','ticks','timer','target','notice','count','livemap','soundbtn','place','timelabel','turnCue','itemkey','primarySlot','reserveSlot','boundary','boundaryarc','boundaryarrow','boundarytime','boundarylabel','clockbar','gridlights','gosign','ink'].map(k=>[k,$('.'+k)]));
 let activeSheet=0,garageOpen=false,pickerOpen=false,mapLevel=0,mapSection=-1,atlasFullscreen=false,mapZoomFactor=1,mapPanX=0,mapPanY=0,mapDrag=null;
 const trackTrigger=$('.trackTrigger'),trackPicker=$('.trackPicker'),roomTrackBrief=$('.roomTrackBrief');
 const atlasPrint=$('.atlasPrint'),profileTitle=$('.profileTitle'),previousSection=$('[data-do=previousSection]'),nextSection=$('[data-do=nextSection]');
 let garageAngle=-.85,garageDrag=null,garageFrame=0,filmTrack=-1,filmWidth=0,filmHeight=0,lastFilmStamp=-Infinity,lastHudStamp=-Infinity,lastMusicStamp=-Infinity,stillFrame='',lapAt=-10,lastRank=0,rankAt=-10;
 const reduceMotion=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const sceneCut=$('.sceneCut'),cutPanel=$('.cutPanel'),launchButton=$('.launch');
-const speedArc=$('.speedArc'),speedNeedle=$('.speedNeedle'),instrument=$('.gauges'),rankChip=$('.positionChip'),timeChip=$('.timechip');
+const instrument=$('.gauges'),rankChip=$('.positionChip'),timeChip=$('.timechip');
 const cutBands=[cutPanel,...sceneCut.querySelectorAll('.cutBand')],cutRates=[.82,1.08,1.31,1.16,1.82,1.54];
 let raceFilmWriter=null,filmScreen;
 let sceneChange='',suspendEntry=false,filmReadyAt=0;

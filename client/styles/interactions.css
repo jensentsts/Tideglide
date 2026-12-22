@@ -28,3 +28,6 @@
 @container(max-height:470px){#tideglide .interactionRack{top:51%;--disc:44px;max-height:29cqh}}
 
 #tideglide .interactionRack[data-multiple=true] .interactionButton[aria-current=true] .actionCaption::before{content:"";display:inline-block;vertical-align:-.12em;width:1.1em;height:1.1em;margin-right:.25em;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23b0dfca' stroke-width='1.5' stroke-linecap='round'%3E%3Crect x='3' y='2.5' width='9' height='15' rx='4.5'/%3E%3Cpath d='M7.5 5v3m6.5-1.5 2-2 2 2m-4 7 2 2 2-2'/%3E%3C/svg%3E")}
+
+#tideglide .interactionButton[data-interaction=retry-section]{margin-inline-start:10px}
+#tideglide .interactionButton[data-interaction=retry-section] .actionCaption{display:none}

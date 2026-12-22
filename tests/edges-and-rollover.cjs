@@ -49,7 +49,14 @@ function guardrails(){
  const source={x:px-rx*3,z:pz-rz*3,y:base-.10},target={x:px+rx*3,z:pz+rz*3,y:base-.10};
  assert.ok(e.railScreensArc(rail,source,target));source.y+=2;target.y+=2;assert.equal(e.railScreensArc(rail,source,target),false);
  assert.ok(e.guardrailMeshes(r.world.rails).every(mesh=>mesh.data.length));
- assert.equal(e.courses[8].world.rails.length,0);
+ // Only the two spans over the ravine have railings. The remaining
+ // mountain shoulders must stay open to free driving.
+ const alpine=e.courses[8].world.rails;
+ assert.ok(alpine.length>0);
+ for(const o of alpine)assert.ok(Math.abs(o.z+938)<91&&Math.min(Math.abs(o.x-648),Math.abs(o.x-1157))<34);
+ for(const x of [648,1157])for(const sign of [-1,1]){
+  assert.ok(alpine.some(o=>Math.abs(o.z+938)<5&&(o.x-x)*sign>6&&(o.x-x)*sign<18));
+ }
 }
 function waterLanding(){
  const m=e.makeMeet(e.courses[0],0,exhibition),a=m.racers[0],b=a.b;Object.assign(b,{y:12,flight:true,roll:1.5,rollRate:4.2,tumbling:true});

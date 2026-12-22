@@ -23,7 +23,7 @@ function arcClear(m,a,o){
   const u=i/count,x=b.x+dx*u,z=b.z+dz*u,y=b.y+dy*u+.85;
   const cells=m.r.world.cells.get(Math.floor(x/24)+','+Math.floor(z/24))||[];
   for(const solid of cells){
-   if(solid.kind==='rail'){if(railScreensArc(solid,b,c))return false;continue;}
+   if(solid.kind==='rail'){if(!m.roadState?.changed.get(solid.railKey)?.broken&&railScreensArc(solid,b,c))return false;continue;}
    if(solid.kind==='buoy'||y<(solid.base??0)||y>(solid.base??0)+(solid.top??4)||
       (x-solid.x)**2+(z-solid.z)**2>solid.radius**2)continue;
    if(!solid.outline)return false;
@@ -78,9 +78,10 @@ function finishAttack(m,f,target){
  b.vx*=factor;b.vz*=factor;b.speed=Math.hypot(b.vx,b.vz);
  if(f.kind==='arc'){
   target.energy=Math.max(0,target.energy-.12);
-  target.nitroCutUntil=target.seaTime+.65;target.miniTimer=0;
+  target.nitroCutUntil=Math.max(target.nitroCutUntil,target.seaTime+.65);target.miniTimer=0;
  }
  target.dragUntil=Math.max(target.dragUntil,target.seaTime+drag);
+ itemEffect(m,target,f.kind,f.kind==='arc'?target.nitroCutUntil-target.seaTime:drag);
  contactFeedback(target,b.x,b.z,Math.cos(b.yaw),Math.sin(b.yaw),f.kind==='arc'?5.2:7.9);
 }
 function advanceAttack(m,f,dt){

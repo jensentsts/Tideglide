@@ -31,9 +31,35 @@ const drivingActions=new DrivingInteractions(),interactionRack=$('.interactionRa
 function returnDriverToTrack(driver){
  if(recover(driver)){raceFilmWriter?.capture(meet,true);cs.ready=false;sounds.cue('rescue');}
 }
+const stalledAction={id:'recover-race',label:'救援 +2 秒',icon:'returnTrack',run:returnDriverToTrack};
+const stalledSince=new WeakMap();
 const returnAction={id:'return-track',label:'返回赛道',icon:'returnTrack',run:returnDriverToTrack};
 drivingActions.register((driver,choices)=>{
+ if(driver.excursion){
+  stalledSince.delete(driver);
+  if(!driver.meet.practice&&driver.seaTime>=driver.respawnUntil)choices.push(driver.meet.rule.freeRoam?returnAction:stalledAction);
+  return;
+ }
+ if(!driver.meet.rule.freeRoam){
+  const n=driver.local;
+  const stuck=driver.t>3&&driver.seaTime>=driver.respawnUntil&&driver.b.speed<2&&!driver.b.reverse&&
+   (driver.offTime>0||n&&n.dist>drivingWidth(n)-3.5||driver.seaTime-driver.lastImpact<3);
+  if(!stuck)stalledSince.delete(driver);
+  else if(!stalledSince.has(driver))stalledSince.set(driver,driver.seaTime);
+  else if(driver.seaTime-stalledSince.get(driver)>.85)choices.push(stalledAction);
+  return;
+ }
  if(driver.meet.rule.freeRoam&&driver.offKind==='edge'&&driver.seaTime>=driver.respawnUntil)choices.push(returnAction);
+});
+const signalLock={id:'signal-lock',label:'锁闸',icon:'gate',run:driver=>{
+ if(callLock(driver)){sounds.cue('stamp',.55);raceFilmWriter?.capture(driver.meet,true);}
+}};
+drivingActions.register((driver,choices)=>{
+ if(!choices.length&&!driver.excursion&&upcomingLock(driver))choices.push(signalLock);
+});
+const retrySection={id:'retry-section',label:'重练',icon:'returnTrack',run:driver=>resetPractice(driver.meet.practice)};
+drivingActions.register((driver,choices)=>{
+ if(driver.meet.practice&&!choices.length)choices.push(retrySection);
 });
 function interactingDriver(){return mode==='race'&&!sceneChange&&meet&&!meet.spectating&&!g.done?g:null;}
 function syncInteractions(){

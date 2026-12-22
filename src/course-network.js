@@ -42,10 +42,68 @@ function surveyCircuit(spec,id){
  }
  raw.push(raw[0]);return surveyChicanes(raw,spec.design.chicanes);
 }
-const drivingWidth=q=>q.w+(q.kind==='alley'?.24:q.kind&&q.kind!=='water'?1.7:0);
+const pavedShoulder=.9;
+const drivingWidth=q=>q.w+(q.kind==='alley'?.24:q.lanes?pavedShoulder:q.kind&&q.kind!=='water'?1.7:0);
+// Lane pitch leaves room for the 4.22 m wide catamaran. The existing
+// shoulder is outside the painted carriageway. Never scale the through
+// lanes to follow a bank, corner radius, or grid apron.
+const lanePitch=5.6;
+function lanePlan(tour,surfaces,length){
+ const [initial,...changes]=tour.lanes;
+ const slips=[];
+ for(const road of surfaces){
+  if(!['asphalt','bridge','dock'].includes(road.kind))continue;
+  if(road.start>0)slips.push(road.start);
+  if(road.end<length)slips.push(road.end);
+ }
+ let n=initial;
+ const sections=changes.map(([start,end,next,side=0])=>{
+  const count=Math.abs(n-next);
+  const left=side<0?count:side>0?0:Math.floor(count/2);
+  const span={start,end,from:n,to:next,keep:Math.min(n,next),left,right:count-left};
+  n=next;return span;
+ });
+ // Only a real crossing gets lane markings on an unpaved course.
+ return (s,q)=>{
+  const paved=q.kind==='street'||q.kind==='asphalt'||q.kind==='bridge'||q.kind==='dock';
+  let shoulder=0,station=s;
+  if(!paved){
+   for(const mouth of slips){
+    const distance=Math.abs(mouth-s);
+    if(distance>=80)continue;
+    const weight=smooth01(1-distance/Math.min(80,mouth-20,length-mouth-20));
+    if(weight>shoulder){shoulder=weight;station=mouth;}
+   }
+   if(!shoulder)return 0;
+  }
+  let count=initial;
+  for(const span of sections){
+   if(station<span.start)break;
+   if(station>=span.end){count=span.to;continue;}
+   const t=smooth01((station-span.start)/(span.end-span.start));
+   count=lerp(span.from,span.to,t);
+   if(paved)q.merge=span;
+   break;
+  }
+  if(paved)q.lanes=count;
+  else q.approach=count*lanePitch*.5+pavedShoulder-(q.kind==='water'?0:1.7);
+  return shoulder;
+ };
+}
 function ridgeSurface(x,z,fx=0,fz=-1){
  const a=(x-130)*.0057-z*.0023,b=z*.0071+.34,c=x*.0099+z*.0041;
  let h=24+10.2*Math.sin(a)+7.2*Math.sin(b)+4*Math.cos(c),dx=.05814*Math.cos(a)-.0396*Math.sin(c),dz=-.02346*Math.cos(a)+.05112*Math.cos(b)-.0164*Math.sin(c);
+ // The far side of the pass climbs to a watershed, then descends
+ // into the old quarry. Derivatives also drive wheel contact on the slope.
+ if(x>380&&z< -522){
+  const u=sat((x-380)/380),v=sat((-z-522)/565);
+  h+=67*smooth01(u)*smooth01(v);
+  dx+=67*6*u*(1-u)*smooth01(v)/380;dz-=67*smooth01(u)*6*v*(1-v)/565;
+ }
+ if(x< -628){
+  const u=sat((-628-x)/693);
+  h+=52*smooth01(u);dx-=52*6*u*(1-u)/693;
+ }
  const u=(x-389)/70,v=(z+398)/31,fall=1-u*u-v*v;
  if(fall>0){
   const angle=(x-389)*.58+(z+398)*.15,relief=.12*Math.sin(angle)+.04*Math.sin(1.63*angle+.5),slope=.12*Math.cos(angle)+.0652*Math.cos(1.63*angle+.5);
@@ -65,10 +123,25 @@ function widthLimits(points,yaws,spacing,loop){
   for(let i=n-1;i>=0;i--)if(i<n-1||loop)limits[i]=Math.min(limits[i],limits[(i+1)%n]+spacing*.22);
  }return limits;
 }
-function buildFork(spec,mainAt,stationAt){
+// Entry width, exit width and available traction depend on the actual
+// metres travelled on this branch, including its tighter inside bends.
+const forkThroats={
+ reef:[4.7,5.5],inlet:[4.3,4.2],viaduct:[6.2,5.65],glacierSaddle:[5.4,4.8],
+ lagoon:[5.2,4.7],rim:[6,5.1],terrace:[6.1,5.3],frostRidge:[4.7,4.25],
+ iceShelf:[5.3,4.7],willow:[3.6,3.35],millstream:[5.1,4.8],arcade:[3.8,3.6],southLane:[3.5,3.15]
+};
+function cleanLineWidth(q){
+ return q.w*(q.kind==='alley'||q.kind==='cobbles'?.84:.72);
+}
+function buildFork(spec,mainAt,stationAt,revision){
  const start=spec.metres?.[0]??stationAt(spec.from),end=spec.metres?.[1]??stationAt(spec.to),entry=mainAt(start),exit=mainAt(end),points=[],arc=[0];
- const mouth=Math.min(94,(end-start)*.30);
- const offsetAt=s=>(spec.offset||0)*smooth01((s-start)/mouth)*smooth01((end-s)/mouth)*(spec.lift?Math.cos(Math.PI*sat((s-start)/(end-start))):1);
+ const shelf=revision>=9&&spec.lift?94:0;
+ const mouth=shelf||Math.min(spec.option?116:94,(end-start)*.30);
+ // Separate the decks horizontally before climbing. Keep the return
+ // crossing inside the mountain, with identical splits at either portal.
+ const reach=shelf&&spec.shelfOffset||spec.offset||0;
+ const offsetAt=s=>reach*smooth01((s-start)/mouth)*smooth01((end-s)/mouth)*
+  (spec.lift?Math.cos(Math.PI*sat((s-start-shelf)/(end-start-2*shelf))):1);
  if(spec.offset){
   const n=Math.ceil((end-start)/2.35);
   for(let i=0;i<=n;i++){const s=lerp(start,end,i/n),q=mainAt(s),off=offsetAt(s);points.push([q.x-q.fz*off,q.z+q.fx*off]);}
@@ -111,20 +184,46 @@ function buildFork(spec,mainAt,stationAt){
   return reach;
  }
  const creekMouths=spec.surface==='creek'?[levelMouth(false),length-levelMouth(true)]:null;
+ const laneCount=revision>=9&&(spec.lanes||({willow:1,southLane:1,arcade:2,terrace:2,viaduct:3})[spec.id]);
  function at(s){
   const v=coord(s),u=v/count,i=Math.min(count-1,Math.floor(v)),t=v-i,head=turn(yaws[i],yaws[i+1],t),ref=mainAt(s),water=spec.surface==='water';
   const fx=Math.sin(head),fz=-Math.cos(head),x=lerp(points[i][0],points[i+1][0],t),z=lerp(points[i][1],points[i+1][1],t);
-  const w=Math.min(lerp(ref.w,spec.width,smooth01(Math.min(u,1-u)/.20)),lerp(limits[i],limits[i+1],t)-(water?0:1.7));
+  let w=Math.min(lerp(ref.w,spec.width,smooth01(Math.min(u,1-u)/.20)),lerp(limits[i],limits[i+1],t)-(water?0:1.7));
+  // The old town lanes and the forestry track are single carriageways.
+  // Their mouths meet the main road at its edge instead of inheriting its width.
+  if(laneCount)w=laneCount*lanePitch/2;
+  const gates=!laneCount&&revision>=8&&forkThroats[spec.id];
+  if(gates){
+   const metre=lerp(arc[i],arc[i+1],t),throat=Math.min(110,length*.285);
+   for(const j of [0,1]){
+    const distance=j?length-metre:metre;
+    const pinch=smooth01(1-Math.max(0,Math.abs(distance-throat)-15)/(throat*.68));
+    w=lerp(w,Math.min(w,gates[j]),pinch);
+   }
+  }
   const ratio=(stations[i+1]-stations[i])/(arc[i+1]-arc[i]);
   let deck={h:water?-1.05:ref.h,grade:water?0:ref.grade*ratio,bank:0,kind:spec.surface};
   if(spec.surface==='asphalt')deck=ridgeSurface(x,z,fx,fz);
-  if(spec.lift){const lift=passBlend(s,start+38,end-38,Math.min(155,(end-start)*.31));deck.h+=spec.lift*lift.v;deck.grade+=spec.lift*lift.d*ratio;deck.bank=ref.bank*(1-lift.v);}
+  if(spec.alpine)deck=pineForkSurface(spec,mainAt,ref,x,z,fx,fz,ratio,lerp(arc[i],arc[i+1],t),length);
+  if(spec.lift){
+   const level=shelf?78:38,lift=passBlend(s,start+level,end-level,Math.min(155,(end-start)*(shelf?.246:.31)));
+   const cross=shelf?offsetAt(s)*ref.bank:0;
+   deck.h+=lerp(cross,spec.lift,lift.v);
+   deck.grade+=(spec.lift-cross)*lift.d*ratio;
+   deck.bank=ref.bank*(1-lift.v);
+   if(shelf){
+    const lean=wrap(head-ref.yaw);
+    deck.grade+=Math.sin(lean)*deck.bank;
+    deck.bank=deck.bank*Math.cos(lean)-Math.sin(lean)*ref.grade*(1-lift.v);
+   }
+  }
   if(['alley','cobbles','creek'].includes(spec.surface)){
    deck=townSurface(x,z,fx,fz);deck.kind=spec.surface;
-   if(creekMouths){const d=lerp(arc[i],arc[i+1],t),ramp=passBlend(d,creekMouths[0],creekMouths[1],43),drop=deck.h+1.2;
+   if(creekMouths){const d=lerp(arc[i],arc[i+1],t),ramp=passBlend(d,creekMouths[0],creekMouths[1],spec.option?64:43),drop=deck.h+1.2;
     deck.h-=drop*ramp.v;deck.grade=deck.grade*(1-ramp.v)-drop*ramp.d;deck.bank*=1-ramp.v;deck.kind=deck.h<-.45?'water':'slipway';}
   }
-  return {x,z,yaw:head,fx,fz,w:Math.max(spec.surface==='alley'?1.95:3.5,w),...deck,s,line:spec.id};
+  if(laneCount)deck.lanes=laneCount;
+  return {x,z,yaw:head,fx,fz,w:laneCount?w:Math.max(spec.surface==='alley'?1.95:3.5,w),...deck,s,line:spec.id};
  }
  function nearest(x,z,hint){
   const center=Number.isFinite(hint)?Math.round(coord(hint)):null,first=center===null?0:Math.max(0,center-25),last=center===null?count:Math.min(count,center+25);
@@ -134,11 +233,17 @@ function buildFork(spec,mainAt,stationAt){
   const v=fraction*count,i=Math.min(count-1,Math.floor(v)),q=at(lerp(stations[i],stations[i+1],v-i));
   return {...q,dist:Math.sqrt(sq),side:-(x-q.x)*q.fz+(z-q.z)*q.fx};
  }
- return {...spec,start,end,length,at,nearest,points,stations,offsetAt,metresAt,stationAtMetres};
+ return {...spec,start,end,length,at,nearest,points,stations,offsetAt,metresAt,stationAtMetres,shelf};
 }
 function compileNetwork(r,stationAt){
- const plan=r.network,mainAt=r.at,mainNearest=r.nearest,branches=(plan.forks||[]).map(f=>buildFork(f.via?{...f,via:f.via.map(p=>p.map(v=>v*r.scale))}:f,mainAt,stationAt));
+ const plan=r.network,mainAt=r.at,mainNearest=r.nearest,branches=(plan.forks||[]).map(f=>buildFork(f.via?{...f,via:f.via.map(p=>p.map(v=>v*r.scale))}:f,mainAt,stationAt,r.revision));
  const lines=new Map(branches.map(b=>[b.id,b])),sections=plan.sections.map(([key,name],i)=>({id:i,name,start:stationAt(key),end:i+1<plan.sections.length?stationAt(plan.sections[i+1][0]):r.length}));
+ if(!r.tour?.start)for(const stage of r.stages){
+  const offset=sections.some(s=>Math.abs(s.start-stage.start)<.1)?26:0;
+  sections.push({name:stage.name,start:stage.start+offset});
+ }
+ sections.sort((a,b)=>a.start-b.start);
+ sections.forEach((s,i)=>{s.id=i;s.end=sections[i+1]?.start??r.length;});
  const nodes=[],edges=[],byStation=new Map(),paths=new Map();
  const keyFor=(s,line)=>line+'@'+Math.round(s*1000);
  function node(s,role,line=MAIN_LINE){
@@ -150,6 +255,7 @@ function compileNetwork(r,stationAt){
  const startNode=node(0,'finish');sections.forEach(s=>node(s.start,'section'));
  if(!r.landOnly)for(const road of r.roads)for(const [edge,role] of [['start','shore'],['rise','crest'],['fall','descent'],['end','shore']])node(road[edge],role);
  const crossings=(plan.crossings||[]).map(c=>({upper:node(stationAt(c.upper),'over'),lower:node(stationAt(c.lower),'under')}));
+ for(const [upper,lower] of r.tour?.crossings||[])crossings.push({upper:node(upper,'over'),lower:node(lower,'under')});
  function crossing(b,s,t){
   const main=mainAt(s),fork=b.at(t),rise=fork.h-main.h;if(Math.abs(rise)<6)return;
   const high=rise>0?node(t,'over',b.id):node(s,'over'),low=rise>0?node(s,'under'):node(t,'under',b.id);
@@ -190,7 +296,7 @@ function compileNetwork(r,stationAt){
   let low=0,high=list.length-1;while(low<high){const mid=(low+high)>>1;if(s>=list[mid].end)low=mid+1;else high=mid;}return list[low];
  }
  // A line change is possible only through its shared entry or exit. Nearby XZ coordinates alone never connect decks.
- function locate(x,z,hint,line=MAIN_LINE,direction=0){
+ function locate(x,z,hint,line=MAIN_LINE,direction=0,yaw=null){
   const base=mainNearest(x,z,hint,true),active=lines.get(line);
   for(const b of active?[active]:branches){
    const mouth=Math.min(72,(b.end-b.start)*.34),atStart=hint>=b.start-8&&hint<=b.start+mouth,atEnd=hint>=b.end-mouth&&hint<=b.end+8;
@@ -200,6 +306,10 @@ function compileNetwork(r,stationAt){
     if((atStart||atEnd)&&base.dist+delta<rival.dist)return base;
     return rival;
    }
+   // At a shared mouth a car may straddle both centre lines for several frames.
+   // Keep its line while its heading still follows the main road.
+   if(b.option&&yaw!==null&&base.dist<drivingWidth(base)&&
+      Math.abs(wrap(yaw-rival.yaw))>Math.abs(wrap(yaw-base.yaw))+.13)continue;
    if((!direction||base.dist>(b.surface==='alley'?3.6:2.2))&&rival.dist+delta<base.dist&&rival.dist<=rival.w+1.5&&rival.s>b.start+.5&&rival.s<b.end-.5)return rival;
   }
   return base;
@@ -222,5 +332,10 @@ function compileNetwork(r,stationAt){
  }
 
  const bounds=r.bounds.slice();for(const b of branches)for(const [x,z] of b.points){bounds[0]=Math.min(bounds[0],x);bounds[1]=Math.min(bounds[1],z);bounds[2]=Math.max(bounds[2],x);bounds[3]=Math.max(bounds[3],z);}
- return {...r,bounds,at:roadAt,locate,rejoin,edgeAt,nearestCorridor,openSide,topology:{nodes,edges,paths,sections,crossings,branches,lines,sectionAt}};
+ const flights=(r.tour?.crossings||[]).map(([upper,lower])=>{
+  const q=mainAt(upper),lane=q.w*.61;
+  return {upper,lower,lane,ramp:upper-27,start:upper-19,end:upper+19,edge:lane-4.32};
+ });
+ const decks=r.viaduct?[...flights,r.viaduct]:flights;
+ return {...r,flights,decks,bounds,at:roadAt,locate,rejoin,edgeAt,nearestCorridor,openSide,topology:{nodes,edges,paths,sections,crossings,branches,lines,sectionAt}};
 }

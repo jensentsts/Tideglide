@@ -2,7 +2,7 @@
   {"id":"sprint","name":"单圈冲刺","hint":"率先冲线","laps":1,"grid":6},
   {"id":"grand","name":"三圈大奖赛","hint":"三圈总用时","laps":3,"grid":6},
   {"id":"ghost","name":"个人计时","hint":"1 圈 · 挑战同车型最佳纪录","laps":1,"grid":1,"maxPlayers":1},
-  {"id":"endurance","name":"限时圈数","hint":"120 秒 · 同圈按进度排名","seconds":120,"grid":6},
+  {"id":"endurance","name":"限时圈数","hint":"5 分钟 · 同圈按进度排名","seconds":300,"grid":6},
   {"id":"knockout","name":"末位淘汰","hint":"每 20 秒淘汰最后一名","grid":6,"minPlayers":2},
   {"id":"relay","name":"双圈追时","hint":"限时 2 圈 · 跑完首圈续时","laps":2,"grid":1},
   {"id":"drift","name":"漂移积分","hint":"75 秒 · 松开漂移计分","seconds":75,"grid":6},

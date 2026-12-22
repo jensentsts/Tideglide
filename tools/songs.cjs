@@ -1,6 +1,6 @@
 const fs=require('fs');
 // Keep the published track IDs, map names and palettes when rebuilding the score.
-const meta=require('./music-preview/render-wav.cjs').ALL_TRACKS;
+const meta=require('../music-preview/render-wav.cjs').ALL_TRACKS;
 // 1..9 scale degrees, a=10. Each symbol is an eighth, dash ties, dot rests.
 const scores=[
  {"title":"向风借一秒","bpm":144,"base":60,"key":"C Major","voice":"fluteLead","bass":"slapBass","chords":"15644551","bridge":"6245","theme":"5-568--5 2---.235 6-658--6 4---.345 6-658--9 7-5-2-35 5-432--7 8-----..","middle":"3-6-6-53 4--32-34 6-8-9-86 7---5-..","steps":"0368be","turn":"4655","solo":"4--68-64 3-6--853 2-5-7-9- 7--5....","ending":"6-858--9 7-5-9-87 5-432-57 8----.35"},
@@ -13,7 +13,9 @@ const scores=[
  {"title":"熔夜","bpm":156,"base":59,"key":"B Minor","voice":"analogLead","bass":"reeseBass","chords":"16173451","bridge":"4675","theme":"1.51.51- 6--5--3. 1.51.58- 7--4--2. 3.73.75- 4--6--8. 5.52.432 1---....","middle":"4--46-8- 6--68-6- 7--79-7- 5.5.5-..","steps":"0378be","turn":"6415","solo":"6.36.36- 4.14.14- 1.35.58- 5.52....","ending":"3.73.79- 8--6--4. 5.52.432 1---..51"},
  {"title":"山路来信","bpm":150,"base":62,"key":"D Major","voice":"fiddle","bass":"slapBass","chords":"64156351","bridge":"4255","theme":"6-3.6-58 6-4.6-54 3-1.3-58 7---5-.. 6-3.6-58 7-5.7-59 7-5.2-35 1-----..","middle":"8--64-68 9--64-32 5--72-57 9---7-..","steps":"0268aef","turn":"4255","solo":"6-4.1-46 9-6.4-24 5-2.5-79 7-5-....","ending":"6-3.6-8a 9-5.7-59 7-5.2-35 8-----.."},
  {"title":"折射","bpm":148,"base":61,"key":"C# Minor","voice":"pennyWhistle","bass":"subSynthBass","chords":"17641351","bridge":"6415","theme":"8--.53.1 7--.42.4 6--.31.3 4---6-.. 8--.53.1 7--.53.5 2--.54.2 1-----..","middle":"3-6---58 4-8---64 3-5---38 5-2---..","steps":"07ad","turn":"6475","solo":"8--.63.1 6--.41.4 7--.42.7 5---....","ending":"8--.53.8 7--.53.7 9--.75.2 1-----.."},
- {"title":"末班渡轮","bpm":137,"base":60,"key":"C Major","voice":"accordion","bass":"uprightBass","chords":"12516451","bridge":"2345","theme":"3-53.123 4-64.234 5-72-3-2 3---1-.. 3-63.356 4-84.456 5-72-432 1----...","middle":"2-4-6--4 3-5-7--5 4-6-8--6 5-72--..","steps":"048be","turn":"2145","solo":"2-46-4-2 3-58-5-3 4-68-6-4 5-72....","ending":"3-68.356 4-86.456 5-79-752 1----.12"}
+ {"title":"末班渡轮","bpm":137,"base":60,"key":"C Major","voice":"accordion","bass":"uprightBass","chords":"12516451","bridge":"2345","theme":"3-53.123 4-64.234 5-72-3-2 3---1-.. 3-63.356 4-84.456 5-72-432 1----...","middle":"2-4-6--4 3-5-7--5 4-6-8--6 5-72--..","steps":"048be","turn":"2145","solo":"2-46-4-2 3-58-5-3 4-68-6-4 5-72....","ending":"3-68.356 4-86.456 5-79-752 1----.12"},
+ // The mandolin quotes the first bar of 山路来信 in G before the flute answers above the tree line.
+ {"title":"云上回信","bpm":146,"base":55,"key":"G Major","voice":"fluteLead","bass":"subSynthBass","chords":"13456451","bridge":"2145","theme":"5-8-758- 7--53-25 6-8-9-86 7---5-.. 6-358--9 a--986-4 5-9-7-59 8-----..","middle":"2--46--8 3--58--9 4--68--6 7---5-..","steps":"0368ad","turn":"6455","solo":"6-3.6-58 6-4-8-64 5-2-7-59 7-5-....","ending":"8-9-a--8 6--48-96 7-5-9-75 8----.35"}
 ];
 // Each character in a rhythm is a sixteenth-note position (0..f).
 // The six letters in form are eight-bar phrases. A is the unchanged theme.
@@ -73,10 +75,15 @@ const scenery=[
   instruments:['fiddle','nylonPluck','mandolin','warmPad'],voicing:'sixth',
   rhythm:['08','08a','246ace','246ace','02468ace','12031021'],
   back:['brush','4c'],kit:[['ride','0468ce',.38],['wood','28a',.36],['brush','26ae',.23]],
-  call:['pizzicato','..3.5.3.','..4.6.4.',.65],open:'clockChime'}
+  call:['pizzicato','..3.5.3.','..4.6.4.',.65],open:'clockChime'},
+ {feel:'云顶吊桥 · 长笛与山谷回声',form:'ABCVRF',sway:.012,fx:[.75,.23,.15,.27,5450,.13],
+  instruments:['fiddle','cleanGuitar','mandolin','stringEnsemble'],voicing:'sixth',
+  rhythm:['038c','068bd','26ae','036ae','023568abde','0212031201'],
+  back:['snare','4c'],kit:[['shaker','02468ace',.25],['wood','36be',.26],['ride','06ac',.29]],
+  call:['alpineHorn','..5-7-9-','..8-5-3-',.52],open:'clockChime'}
 ];
 // Compensate for the longer sustain of the flute family and the softer acoustic rhythm sections.
-const trim=[.94,1.10,.95,1.11,1.06,1.24,1.07,1.05,1.08,.95,1.30];
+const trim=[.94,1.10,.95,1.11,1.06,1.24,1.07,1.05,1.08,.95,1.30,.97];
 scores.forEach((s,i)=>s.scene={...scenery[i],trim:trim[i]});
 function composeSong(info,score){
  const {title,bpm,base,key,voice,bass,chords,bridge,theme,middle,steps,turn,solo,ending,scene}=score;
@@ -232,7 +239,7 @@ for(const file of ['client/music-engine.js','music-preview/engine.js']){
  if(begin<0||end<=begin)throw Error('Missing composer in '+file);
  fs.writeFileSync(file,src.slice(0,begin)+'  '+composeSong.toString().replaceAll('\n','\n  ')+'\n\n'+src.slice(end));
 }
-for(const [suffix,ids,group] of [['',[0,2,10],'PREVIEW'],['-coastal',[1,3,4,5],'COASTAL'],['-peaks',[6,7,8,9],'PEAKS']]){
+for(const [suffix,ids,group] of [['',[0,2,10],'PREVIEW'],['-coastal',[1,3,4,5],'COASTAL'],['-peaks',[6,7,8,9,11],'PEAKS']]){
  const funcs=ids.map(i=>{
  const {id,courseIndex,name,en,palette}=meta[i];
  return '  function song'+i+'(){return E.composeSong('+JSON.stringify({id,courseIndex,name,en,palette})+',\n    '+JSON.stringify(scores[i])+');}\n';

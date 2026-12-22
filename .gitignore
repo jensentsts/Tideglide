@@ -13,6 +13,7 @@ Thumbs.db
 *.mp3
 !Tideglide-Final.mp3
 /mix/
+/build/tracks/
 
 # Previous score experiments and unrelated artwork
 /approved-score/
@@ -24,3 +25,6 @@ Thumbs.db
 /package-mix.cjs
 /package-new.cjs
 /pelican-pizza*.svg
+
+# Local archive of previous distributions and development artifacts
+/历史归档/

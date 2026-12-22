@@ -15,9 +15,9 @@ function filmOverview(course,w,h,margin){
  let xx=0,zz=0,xz=0,extent=0;
  for(const p of pts){const dx=p[0]-cx,dz=p[2]-cz;xx+=dx*dx;zz+=dz*dz;xz+=dx*dz;extent=Math.max(extent,Math.hypot(dx,dz));}
  const portrait=frame.right-frame.left<frame.bottom-frame.top;
- const a=.5*Math.atan2(2*xz,xx-zz)+(portrait?Math.PI/2:0),alt=clamp(extent*1.07,140,570);
+ const a=.5*Math.atan2(2*xz,xx-zz)+(portrait?Math.PI/2:0),alt=Math.max(140,extent*1.23);
  const cam=cameraView([cx-Math.sin(a)*.44*alt,alt+22,cz+Math.cos(a)*.44*alt],[cx,4,cz],57,w,h);
- for(let pass=0;pass<4;pass++){
+ for(let pass=0;pass<7;pass++){
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity,depth=0;
   for(const p of pts){const d=sub(p,cam.eye),z=dot3(d,cam.f),x=dot3(d,cam.rt)/z,y=dot3(d,cam.u)/z;
    x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);depth+=z;}
@@ -43,7 +43,7 @@ function filmDrawing(course,cam){
  });
  return group;
 }
-function directorFilmCamera(w,a,width,height,dt){
+function directorFilmCamera(w,a,width,height,dt,b=a.b,time=a.seaTime){
  const segment=Math.floor(w.time/5.2),type=segment%3;
  if(w.segment!==segment){
   w.segment=segment;w.cs={};
@@ -54,25 +54,34 @@ function directorFilmCamera(w,a,width,height,dt){
   }
   if(!reduceMotion&&w.lastCam)filmUI.splice.animate?.([{opacity:.20},{opacity:0}],{duration:160});
  }
- if(type===0)return driverFilmCamera(a,width,height,'chase',w.cs,dt);
- const b=a.b,pivot=[b.x,b.y+1.35,b.z],r=a.r,grid=cameraIndex(r.world);
+ const chase=()=>driverFilmCamera(a,width,height,'chase',w.cs,dt,b,time);
+ if(type===0||w.cs.blocked)return chase();
+ const pivot=[b.x,b.y+1.35,b.z],r=a.r,grid=cameraIndex(r.world);
  let eye;
  if(type===1){
-  const angle=(b.reverse?b.yaw:b.travel)+.63+.25*Math.sin((w.time-segment*5.2)*.45),height=9+sat(b.speed/41)*4;
-  eye=[b.x-Math.sin(angle)*17,b.y+height,b.z+Math.cos(angle)*17];
+  // Travel is unstable around zero speed and during impacts. Pan through
+  // the heading change on the short arc without lagging behind the car.
+  const heading=turn(b.yaw,b.travel,b.reverse?0:smooth01((b.speed-2)/7));
+  w.cs.orbit=turn(w.cs.orbit??heading,heading,ease(12,dt));
+  const angle=w.cs.orbit+.63+.25*Math.sin((w.time-segment*5.2)*.45),elevation=9+sat(b.speed/41)*4;
+  eye=[b.x-Math.sin(angle)*17,b.y+elevation,b.z+Math.cos(angle)*17];
  }else{
   eye=w.tracksideEye;
-  if(Math.hypot(...sub(eye,pivot))>125)return driverFilmCamera(a,width,height,'chase',w.cs,dt);
+  if(Math.hypot(...sub(eye,pivot))>125)return chase();
  }
  const hit=grid?.sweep(pivot,eye,.35).t??1;
- if(hit<.55)return driverFilmCamera(a,width,height,'chase',w.cs,dt);
- if(hit<1)eye=add(pivot,mul(sub(eye,pivot),Math.max(0,hit-.012)));
+ // If a building occludes a shot, keep the follow camera until the cut.
+ // A row of posts must not switch perspectives on alternating frames.
+ if(hit<.55){w.cs.blocked=true;return chase();}
+ const limit=hit<1?Math.max(0,hit-.012):1;
+ const reach=w.cs.reach??1;
+ w.cs.reach=limit<reach?limit:lerp(reach,limit,ease(6,dt));
+ if(w.cs.reach<.9999)eye=add(pivot,mul(sub(eye,pivot),w.cs.reach));
  const ahead=type===1?1.8:1.05,aim=[b.x+b.vx*.052,b.y+ahead,b.z+b.vz*.052];
  return cameraView(eye,aim,type===1?53:clamp(58-Math.hypot(...sub(eye,pivot))*.37,21,55),width,height);
 }
-function driverFilmCamera(a,w,h,view,cs,dt){
- const b=a.b;
- if(view==='chase')return shot(a.r,b,'race',a.seaTime,dt,w,h,cs,a).cam;
+function driverFilmCamera(a,w,h,view,cs,dt,b=a.b,time=a.seaTime){
+ if(view==='chase')return shot(a.r,b,'race',time,dt,w,h,cs,a).cam;
  const f=[Math.sin(b.yaw),0,-Math.cos(b.yaw)],pitch=clamp(b.pitch*.68,-.34,.34);
  const nose=.43*a.model.length,height=1.38+.20*a.model.width;
  const eye=cameraSlide(cameraIndex(a.r.world),[b.x,b.y+.53,b.z],[b.x+f[0]*nose,b.y+height+pitch*nose,b.z+f[2]*nose],.20);

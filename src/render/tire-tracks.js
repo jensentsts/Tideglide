@@ -1,25 +1,29 @@
-function tireTracks(mesh,a,t,lite,near){
- const samples=a.wake,wheels=wheelLayouts[a.vehicle],stride=near&&!lite?2:4;
- for(let i=stride;i<samples.length;i+=stride){
-  const h=samples[i-stride],k=samples[i],age=t-k.t;
-  if(age>2.12||k.speed<5||k.land<.70||h.land<.70||(k.tireGrip??k.grip)<.62||(h.tireGrip??h.grip)<.62||
-     k.surface!==h.surface||k.t-h.t>.36||Math.hypot(k.x-h.x,k.z-h.z)>18)continue;
-  const ice=k.surface==='ice',snow=k.surface==='snow',loose=snow||['sand','grass','gravel','basalt'].includes(k.surface);
-  const wet=k.tire>.13,fast=sat((k.speed-18)/26),scrub=sat(Math.abs(k.slip)*1.10+Math.abs(k.sideAccel)/55+k.brake*.80);
-  const ink=sat(scrub*.83+k.tire*.67+(loose?.48:ice?.34:.10)*fast);
-  if(ink<.09)continue;
-  const fade=smooth01(1-age/2.15),road=col(roadPaint[k.surface]??0x596772);
-  const pigment=wet?col(0x344e57):ice?col(0xe2faf7):snow?col(0x92b9c2):loose?col(0x6a5646):col(0x202c31);
-  const color=blend(road,pigment,Math.min(.94,(.18+ink*.88)*fade));
-  for(const wheel of wheels){
-   if((!near||lite)&&wheel[1]<0&&wheel[0]!==0)continue;
-   const load=wheel[0]*k.sideAccel<0?1.2:.91,front=wheel[1]<0;
-   const width=(.105+.115*ink+.04*k.brake)*a.model.width*load*(front?.85:1);
-   mesh.quad(tirePoint(h,a.model,wheel,-width),tirePoint(k,a.model,wheel,-width),tirePoint(k,a.model,wheel,width),tirePoint(h,a.model,wheel,width),color);
-   if(near&&!lite&&(ice||wet||snow)&&ink>.2){
-    const edge=width*(Math.sign(wheel[0])||1),lip=ice?.033:.047;
-    mesh.quad(tirePoint(h,a.model,wheel,edge,.054),tirePoint(k,a.model,wheel,edge,.054),tirePoint(k,a.model,wheel,edge+lip,.055),tirePoint(h,a.model,wheel,edge+lip,.055),blend(road,CHALK,.51*fade*ink));
-   }
-  }
+function tireView(g){
+ const store=g.meet?.tireMarks;
+ if(!store)return null;
+ // Join the last recorded contact to the followed car at render cadence.
+ // This one mutable patch is never appended to the permanent archive.
+ const tip=store.tip??={data:new Int16Array(6*markWords),times:new Float64Array(6)};
+ tip.used=0;tip.x=g.b.x;tip.y=g.b.floor;tip.z=g.b.z;tip.time=g.meet.time-(store.start??0);
+ tireSample(store.rewind||store,g,g.vehicle,g.slot,g.seaTime,false,tip);
+ return store;
+}
+// A tile is visited only from the active camera. A pass on the other side
+// of a bridge, a race spectator or a film seek all see the same road.
+function visibleTireTiles(store,v,range,visit){
+ if(!store)return;
+ if(store.tip?.used)visit(store.tip,store.tip.used);
+ if(!store.count)return;
+ const [x,y,z]=v.eye,cells=store.tiles,low=n=>Math.floor((n-range)/markSpan),high=n=>Math.floor((n+range)/markSpan);
+ const ax=high(x),ay=high(y),az=high(z);
+ for(let i=low(x);i<=ax;i++)for(let j=low(z);j<=az;j++)for(let h=low(y);h<=ay;h++){
+  const tile=cells.get(markCell(i,h,j));if(!tile)continue;
+  const dx=tile.x-x,dy=tile.y-y,dz=tile.z-z;
+  const depth=dx*v.f[0]+dy*v.f[1]+dz*v.f[2],radius=69;
+  if(depth< -radius||depth>range+radius||
+   Math.abs(dx*v.rt[0]+dy*v.rt[1]+dz*v.rt[2])>Math.max(0,depth)*v.tx+radius*(1+v.tx)||
+   Math.abs(dx*v.u[0]+dy*v.u[1]+dz*v.u[2])>Math.max(0,depth)*v.ty+radius*(1+v.ty))continue;
+  const count=visibleTireCount(tile,store.time);
+  if(count)visit(tile,count);
  }
 }

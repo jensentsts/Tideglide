@@ -24,7 +24,10 @@ function field(kind,guarded){
   const q=m.r.at(s);Object.assign(car.b,{x:q.x,z:q.z,y:q.h+.34,yaw:q.yaw,travel:q.yaw,vx:q.fx*24,vz:q.fz*24,speed:24});
   car.local=m.r.nearest(car.b.x,car.b.z,s);car.progress=s;car.line='main';
  }
- place(a,40);place(b,25);a.item=kind;a.reserveItem='turbo';assert.equal(e.useItem(m,a),false);assert.equal(a.item,kind);assert.equal(a.reserveItem,'turbo');
+ place(a,40);place(b,25);a.item=kind;a.reserveItem='turbo';
+ assert.ok(e.useItem(m,a));assert.equal(a.item,'turbo');assert.equal(a.reserveItem,null);
+ assert.equal(m.fields.length,0);assert.equal(e.useItem(m,a),false);
+ m.time=a.nextItemAt=0;a.item=kind;a.reserveItem='turbo';
  place(b,kind==='arc'?57:94);assert.equal(e.forwardTarget(m,a,kind),b);assert.ok(e.useItem(m,a));
  assert.equal(a.item,'turbo');assert.equal(e.useItem(m,a),false);const item=m.fields[0],tape=new e.RaceFilmWriter(m);
  tape.capture(m,true);if(guarded)b.shield=3;const initialEnergy=b.energy;let hitAt;
@@ -55,7 +58,7 @@ function recordings(){
 function racecraft(){
  for(const driver of ['paper-kite','sea-lark','polaris','volta']){
   const m=e.makeMeet(e.courses[0],1,e.FORMATS[2],0,[],driver),a=m.racers[0];let commits=0,paid=false,priorBank=0;
-  while(!m.over&&m.time<145){
+  while(!m.over&&m.time<m.r.medals[2]){
    priorBank=a.bank;const carve=a.ai.chargeRun||a.ai.swing;
    e.tickMeet(m,{});if(carve&&priorBank>=.065&&a.bank===0)commits++;if(commits&&a.boosting)paid=true;
   }
@@ -67,4 +70,4 @@ function racecraft(){
  }
 }
 start();for(const kind of ['arc','ray'])for(const shield of [false,true])field(kind,shield);
-recordings();racecraft();console.log('Eleven grids, minimap clustering, forward attacks and shields, legacy recordings and four AI charge/recovery strategies passed.');
+recordings();racecraft();console.log(e.courses.length+' grids, minimap clustering, forward attacks and shields, legacy recordings and four AI charge/recovery strategies passed.');

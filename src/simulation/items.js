@@ -1,3 +1,18 @@
+// Field graphics belong to the ground or projectile. These short events
+// travel with a car, even after the projectile has disappeared.
+function itemEffect(m,a,kind,life,mode='hit'){
+ const effects=m.itemEffects;
+ const previous=effects.findIndex(e=>e.slot===a.slot&&e.kind===kind&&e.mode===mode);
+ if(previous!==-1)effects.splice(previous,1);
+ effects.push({slot:a.slot,kind,mode,born:m.time,life});
+}
+function clearItemEffects(m,a,mode){
+ if(!m?.itemEffects)return;
+ for(let i=m.itemEffects.length-1;i>=0;i--){
+  const fx=m.itemEffects[i];
+  if(fx.slot===a.slot&&(!mode||fx.mode===mode))m.itemEffects.splice(i,1);
+ }
+}
 function laySmoke(m,a){
  const b=a.b;
  m.clouds.push({x:b.x-Math.sin(b.yaw)*3.5,y:b.y+1,z:b.z+Math.cos(b.yaw)*3.5,age:0,owner:a.slot});
@@ -8,17 +23,27 @@ function useItem(m,a){
  const item=a.item,b=a.b;
  if(forwardItems[item]){
   const target=forwardTarget(m,a,item,a.bot);
-  if(!target)return false;
-  castForward(m,a,item,target);
+  // A manual shot spends the slot even when there is nothing to lock on.
+  // Never invent a target behind the car or reuse a stale target.
+  if(target)castForward(m,a,item,target);
+  else if(a.bot)return false;
+  else itemEffect(m,a,item,.27,'miss');
  }
  a.item=a.reserveItem;a.reserveItem=null;
  if(a.item){a.shiftedAt=m.time;a.nextItemAt=m.time+itemSwapDuration;}
- if(item==='turbo'){a.turbo=Math.max(a.turbo,3.1);a.energy=sat(a.energy+.13);}
- if(item==='shield'){a.shield=6.4;a.dragUntil=a.nitroCutUntil=-1;a.shieldOn=a.seaTime;a.shieldHit=-Infinity;a.flash=a.fog=0;}
+ if(item==='turbo'){
+  const life=3.1;a.turboUntil=a.seaTime+life;a.turbo=Math.max(a.turbo,life);a.energy=sat(a.energy+.13);
+  itemEffect(m,a,item,life,'use');
+ }
+ if(item==='shield'){
+  a.shield=shieldDuration;a.dragUntil=a.nitroCutUntil=-1;a.shieldOn=a.seaTime;a.shieldHit=-Infinity;a.flash=a.fog=0;
+  clearItemEffects(m,a,'hit');
+ }
  if(item==='pulse'||item==='snare')deployField(m,a,item);
- if(item==='smoke'){laySmoke(m,a);a.smokeUntil=m.time+.77;}
+ if(item==='smoke'){laySmoke(m,a);a.smokeUntil=m.time+.77;itemEffect(m,a,item,a.smokeUntil-m.time,'use');}
  if(item==='flash'){
-  m.pulses.push({x:b.x,y:b.y+1.5,z:b.z,age:0});
+  tripPass(m,a);
+  m.pulses.push({x:b.x,y:b.y+1.5,z:b.z,age:0,owner:a.slot});
   for(const o of m.racers){if(o===a||o.done||o.seaTime<o.respawnUntil)continue;
    const d=Math.hypot(b.x-o.b.x,b.z-o.b.z),height=Math.abs(b.y-o.b.y);
    if(d<47&&height<7){if(o.shield>0)shieldImpact(o,b.x,b.z);else o.flash=Math.max(o.flash,1.75*(1-d/61));}
@@ -39,7 +64,9 @@ function strikeMechanism(a,f,t,along,side,pointAlong,pointSide,velAlong,velSide)
  if(!hit.normal)return;
  a.cool.set(f.id,t+.38);b.speed=Math.hypot(b.vx,b.vz);
  if(b.speed>.10)b.travel=Math.atan2(b.vx,-b.vz);b.slip=wrap(motionHeading(b)-b.travel);
+ const previous=a.hitSpot;
  contactFeedback(a,x,z,nx,nz,Math.hypot(hit.normal,hit.tangent)*inv);
+ if(a.hitSpot!==previous)a.hitSpot.kind=f.kind;
  a.lastEvent=f.kind==='floe'?'浮冰':f.kind==='lock'?'碰到闸门':'碰到转臂';a.eventAt=a.t;
 }
 const crateDyes=[0x69cfb2,0x45ae9e,0x338d88,0x489b92,0xc3eed6,0x265e63];
@@ -118,46 +145,104 @@ function drawCrateBursts(mesh,m,b,t,eye){
   }
  }
 }
+function showSurface(a,label,duration=.52){
+  a.surfaceLabel=label;a.surfaceUntil=a.seaTime+duration;
+}
+function branchShoulder(a,dt){
+ const b=a.b,n=a.local,f=a.r.topology.lines.get(a.line);
+ if(!n||!f||b.flight||b.tumbling||a.offTime)return;
+ const metre=f.metresAt(n.s);
+ if(Math.min(metre,f.length-metre)<34)return;
+ // Keep the vehicle footprint on the polished strip. Entering broadside
+ // catches a wheel or sponson even if the centre is still in the lane.
+ const angle=b.yaw-n.yaw;
+ const edge=Math.abs(n.side)+a.model.halfWidth*Math.abs(Math.cos(angle))+a.model.nose*Math.abs(Math.sin(angle));
+ const ice=n.kind==='ice',wet=n.kind==='water',alley=n.kind==='alley'||n.kind==='cobbles';
+ const weight=smooth01((edge-cleanLineWidth(n))/Math.max(1.2,.30*n.w));
+ if(weight<=0)return;
+ const drag=wet?(f.id==='inlet'?.75:.40):ice?.29:alley?.24:.30;
+ const grip=Math.exp(-dt*weight*drag);
+ b.vx*=grip;b.vz*=grip;b.speed*=grip;
+ if(weight>.25){
+  if(ice)a.powderUntil=a.seaTime+.2;
+  if(!wet)a.gravelUntil=a.seaTime+.22;
+  showSurface(a,wet?'浅滩':ice?'积雪':alley?'路沿':'碎石',.20);
+ }
+}
+// On a long branch, a second pad rewards carrying speed through the bend.
+// Keep a supply pad valuable for its stored nitro as well as its short kick.
+function padDuration(f){
+ if(f.line==='terrace')return 1.38;
+ if(f.line==='frostRidge')return .90;
+ return f.express?3.2:f.supply?2.3:f.upper?2:1.25;
+}
 function trackActions(m,a,dt){
- if(!a.mechanisms)return;
+ if(!a.mechanisms||a.local?.remote!==undefined)return;
+ if(m.r.tour?.devices)deviceContacts(m,a,dt);
+ if(a.b.tumbling)return;
+ if(a.line!==MAIN_LINE&&a.r.revision>=8)branchShoulder(a,dt);
  const b=a.b,t=m.time;
  for(const f of featuresNear(m.r,a.progress)){
   if(f.line!==a.line||Math.abs(trackDelta(a.progress,f.s,m.r))>20||Math.abs(b.y-f.h)>8)continue;
   const p=featureCoords(f,b.x,b.z),side=p.side,along=p.along;
-  if(f.kind==='box'){
+  if(f.kind==='apex'){
+   // Cross the inner marker once per lap, moving forward on the surface.
+   if(a.apexLaps.get(f.id)===a.laps||b.flight||b.reverse||a.offTime||b.vx*f.fx+b.vz*f.fz<12||
+      Math.abs(side)>3.2||Math.abs(along)>2.1||Math.abs(b.y-f.h)>2.1||a.seaTime-a.lastImpact<.38)continue;
+   a.apexLaps.set(f.id,a.laps);
+   a.energy=sat(a.energy+.2);a.apexFx={id:f.id,t:a.seaTime};
+   a.lastEvent='弯心补能';a.eventAt=a.t;
+   if(!a.boosting&&a.seaTime>=a.nitroCutUntil&&b.brake<.12){
+    a.miniTimer=Math.max(a.miniTimer,.35);a.kickScale=.53;a.boostAt=a.seaTime;
+   }
+  }else if(f.kind==='box'){
    if(m.rule.grid===1||a.reserveItem||m.crates.has(f.id)||!touchesCrate(a,f))continue;
    const pool=['turbo','ray','shield','arc','snare','flash','pulse','smoke'],reward=pool[(m.draw++ + f.id + a.slot)%pool.length],slotIndex=a.item?1:0;
    if(slotIndex)a.reserveItem=reward;else a.item=reward;
    m.crates.set(f.id,t+3.25);burstCrate(m,a,f,reward,slotIndex);a.lastEvent='';a.eventAt=a.t;
   }else if(f.kind==='pad'&&Math.abs(side)<(f.express?.79*f.w:4.5)&&Math.abs(along)<4.6&&Math.abs(b.y-f.h)<2.2&&(a.cool.get(f.id)??0)<=t){
-   a.turbo=Math.max(a.turbo,f.express?3.2:f.supply?2.3:f.upper?2.0:1.25);a.cool.set(f.id,t+2);
-   if(f.express)a.expressUntil=a.seaTime+3.2;
+   // The upper pad can recharge a passing hull in the air. Its thrust
+   // engages only on contact, or a shallow jump overshoots the landing bend.
+   if(!f.upper||b.highLane===2&&!b.flight)a.turbo=Math.max(a.turbo,padDuration(f));
+   a.cool.set(f.id,t+2);
+   showSurface(a,f.supply||f.upper?'补给':'加速',.8);
+   if(f.express)a.expressUntil=a.seaTime+padDuration(f);
    if(f.supply||f.upper)a.energy=sat(a.energy+(f.upper?.38:.54));
   }else if(f.kind==='ramp'&&along>=rampRun*.5&&along<rampRun*.5+1.7&&Math.abs(side)<4.7&&b.speed>10&&(a.cool.get(f.id)??0)<=t){
    const approach=b.vx*f.fx+b.vz*f.fz,entry=featureCoords(f,a.prev.x,a.prev.z);
    if(a.prev.rampId===f.id&&!a.prev.flight&&entry.along<rampRun*.5&&Math.abs(entry.side)<4.35&&approach>11){
+    if(f.jump)b.jump=f.jump;
     b.flight=true;b.vy=Math.max(b.vy,clamp(approach*(rampRise/rampRun+clamp(f.grade,-.015,.060))+.78,1.3,6.25));b.pitchRate+=.14;a.cool.set(f.id,t+2.2);
    }
-  }else if(f.kind==='lock'&&Math.abs(along)<1.7&&Math.abs(side-lockCenter(f,t))>lockGap-1.0&&Math.abs(side)<f.w&&Math.abs(b.y-f.h)<2.6){
-   const centre=lockCenter(f,t),edge=centre+(side>centre?lockGap:-lockGap);
-   const at=side>centre?Math.max(side,edge):Math.min(side,edge),slide=.78*(f.w-6.6)*Math.cos(t*.78+f.phase);
+  }else if(f.kind==='lock'&&Math.abs(along)<1.7&&Math.abs(side)<f.w+a.model.halfWidth&&Math.abs(b.y-f.h)<2.6){
+   const centre=lockCenter(f,t,m),half=lockGap(f),yaw=b.yaw-f.yaw;
+   const width=Math.abs(Math.cos(yaw))*a.model.halfWidth+Math.abs(Math.sin(yaw))*a.model.nose;
+   if(Math.abs(side-centre)+width<=half)continue;
+   const edge=centre+(side>centre?half:-half);
+   const at=side>centre?Math.max(side,edge):Math.min(side,edge),slide=lockVelocity(f,t,m);
    strikeMechanism(a,f,t,along,side,0,at,0,slide);
   }else if(f.kind==='boom'&&Math.abs(b.y-f.h)<2.25){
    const angle=t*1.37+f.phase,c=Math.cos(angle),s=Math.sin(angle),u=clamp(along*c+side*s,-7.0,7.0);
    if(Math.hypot(along-u*c,side-u*s)<1.7)strikeMechanism(a,f,t,along,side,u*c,u*s,-1.37*u*s,1.37*u*c);
   }else if(f.kind==='current'&&!b.flight&&b.surface==='water'&&Math.abs(along)<(f.tailwater?22:10)&&Math.abs(side)<(f.tailwater?f.w*.83:3.75)){
+   showSurface(a,'顺流');
    if(f.tailwater)a.currentUntil=a.seaTime+3.4;
+   else if(f.creek&&b.vx*f.fx+b.vz*f.fz>Math.max(8,b.speed*.93))
+    a.currentUntil=Math.max(a.currentUntil,a.seaTime+.14);
    const push=Math.max(0,1-Math.max(0,b.speed-a.model.water)/(f.tailwater?11:7))*dt*(f.tailwater?18:8.6);b.vx+=f.fx*push;b.vz+=f.fz*push;
   }else if(f.kind==='floe'&&Math.abs(b.y-f.h)<2.2&&Math.hypot(along/4.0,(side-floeLane(f,t))/4.65)<1){
    strikeMechanism(a,f,t,along,side,0,floeLane(f,t),0,.36*Math.min(6.8,f.w*.35)*Math.cos(t*.36+f.phase));
   }else if((f.kind==='blueIce'||f.kind==='powder'||f.kind==='sandbed'||f.kind==='vent')&&!b.flight&&Math.abs(along)<10&&Math.abs(side)<4.1&&Math.abs(b.y-f.h)<2){
-   if(f.kind==='blueIce')a.iceUntil=a.seaTime+.14;
+   if(f.kind==='blueIce'){a.iceUntil=a.seaTime+.14;showSurface(a,'薄冰');}
+   if(f.kind==='sandbed')showSurface(a,m.r.id===8?'碎石':'沙地');
+   if(f.kind==='powder')showSurface(a,'积雪');
    if(f.kind==='sandbed'&&m.r.id===8)a.gravelUntil=a.seaTime+.33;
    if(f.kind==='powder')a.powderUntil=a.seaTime+.18;
    if(f.kind==='powder'||f.kind==='sandbed'){const factor=Math.exp(-(f.kind==='powder'?.24:.19)*dt);b.vx*=factor;b.vz*=factor;}
-   if(f.kind==='vent'&&Math.hypot(along,side)<4.1&&ventPower(f,t)>.46&&a.shield<=0)a.fog=Math.max(a.fog,.60*ventPower(f,t));
+   if(f.kind==='vent'&&Math.hypot(along,side)<4.1&&ventPower(f,t)>.46&&a.shield<=0){a.fog=Math.max(a.fog,.60*ventPower(f,t));showSurface(a,'蒸汽');}
   }else if(f.kind==='vortex'&&a.shield<=0&&a.seaTime>=a.respawnUntil){
-   const d=Math.hypot(along,side);if(d<whirlRadius&&d>.12){const k=(1-d/whirlRadius)*dt/d*16,dx=b.x-f.x,dz=b.z-f.z;b.vx+=(-dz-dx*.55)*k;b.vz+=(dx-dz*.55)*k;}
+   if(f.orbit){pullWhirl(a,f,dt);continue;}
+   const d=Math.hypot(along,side);if(d<whirlRadius&&d>.12){showSurface(a,'涡流');const k=(1-d/whirlRadius)*dt/d*16,dx=b.x-f.x,dz=b.z-f.z;b.vx+=(-dz-dx*.55)*k;b.vz+=(dx-dz*.55)*k;}
   }
  }
 }

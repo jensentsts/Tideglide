@@ -150,7 +150,7 @@
     <div class="brand">
       <small>TIDEGLIDE · ORIGINAL SOUNDTRACK PREVIEW</small>
       <h1>掠潮 · 全 11 赛道多巴胺原声试听室</h1>
-      <p>11 条赛道 · 11 种地域风土与竞速曲风（136–154 BPM）· 48 小节无缝循环 · 全套附可人工编辑分轨 MIDI。</p>
+      <p>12 条赛道 · 137–156 BPM · 48 小节循环 · 附可编辑的分轨 MIDI</p>
     </div>
     <div class="modeBar" role="group" aria-label="播放引擎">
       <button id="modeSynth" aria-pressed="true">实时 Web Audio 合成</button>
@@ -200,15 +200,15 @@
   </section>
 
   <div class="filterBar" id="filterBar" role="group" aria-label="曲目筛选">
-    <button data-filter="all" aria-pressed="true">全部 11 条赛道</button>
-    <button data-filter="new8" aria-pressed="false">本次新配 8 首</button>
+    <button data-filter="all" aria-pressed="true">全部 12 条赛道</button>
+    <button data-filter="new" aria-pressed="false">场景曲 9 首</button>
     <button data-filter="done3" aria-pressed="false">此前 3 首（含雪脊水库锁稿）</button>
   </div>
 
   <section class="grid" id="trackGrid"></section>
 
   <p class="noteFoot">
-    提示：全 11 条赛道配乐与分轨标准 MIDI（<code>music-preview/midi/01-beacon-bay.mid</code> ～ <code>11-brookborough.mid</code>）均已就绪（07 雪脊水库已定版锁稿；暂未覆盖游戏本体）。可在 FL Studio / Ableton / Logic / Cubase / MuseScore 中打开任意 <code>.mid</code> 手动修改音符、速度、鼓组或轨名 <code>[音色]</code>，保存后运行 <code>node music-preview/import-midi.cjs music-preview/midi/对应文件.mid</code> 即可用本引擎无损重渲染 WAV。
+    12 首曲目都可下载 WAV 和分轨 MIDI。可用 FL Studio、Ableton Live、Logic、Cubase 或 MuseScore 编辑 <code>.mid</code>，保留轨名里的 <code>[音色]</code>，保存后运行 <code>node music-preview/import-midi.cjs music-preview/midi/对应文件.mid</code> 重新渲染 WAV。
   </p>
 </div>
 
@@ -924,7 +924,7 @@
     const card = document.createElement('article');
     card.className = 'card';
     card.dataset.idx = String(i);
-    card.dataset.group = isDone3 ? 'done3' : 'new8';
+    card.dataset.group = isDone3 ? 'done3' : 'new';
     card.style.setProperty('--c-accent', t.palette[2]);
     const dur = trackDurationSec(t);
     const num = String(t.courseIndex + 1).padStart(2, '0');

@@ -1,3 +1,46 @@
+// Keep the high-grip line legible without adding labels to the HUD.
+function channelMargins(mesh,r,eye,t,lite){
+ for(const f of r.topology.branches){
+  if(f.surface==='asphalt'||f.surface==='bridge')continue; // baked into the banked pavement mesh
+  if(!f.margins){
+   f.margins=[];
+   for(let u=34;u<f.length-34;u+=3.4){
+    const q=f.at(f.stationAtMetres(u));
+    const wet=q.kind==='water',main=wet?r.at(q.s):r.nearest(q.x,q.z,q.s,true);
+    const margin=wet?main.w:drivingWidth(main)+1.8;
+    if(Math.hypot(q.x-main.x,q.z-main.z)<q.w+margin&&Math.abs(q.h-main.h)<2)continue;
+    f.margins.push(q);
+   }
+  }
+  for(const [i,q] of f.margins.entries()){
+   if((q.x-eye.x)**2+(q.z-eye.z)**2>136**2)continue;
+   const wet=q.kind==='water',ice=q.kind==='ice',alley=q.kind==='alley'||q.kind==='cobbles';
+   for(const side of [-1,1]){
+    const p=(u,out,up=0)=>{
+     const v=side*(cleanLineWidth(q)+out),x=q.x+q.fx*u-q.fz*v,z=q.z+q.fz*u+q.fx*v;
+     const h=wet?waterHeight(x,z,t,r.id):surfaceAt(r,q,x,z)+(r.landOnly&&!ice?0:q.grade*u);
+     return [x,h+.068+up,z];
+    };
+    const key=i*132.74+side,roll=Math.sin(key),reach=q.w-cleanLineWidth(q);
+    if(wet){
+     const out=(.5+.27*roll)*reach+.11*Math.sin(t*3+i);
+     mesh.tri(p(-1.33,out),p(1.2,out+.16),p(.3,out+.32,.11),col(0x8fd7c2));
+     if(!lite||i%2===0)mesh.tri(p(-.4,.05),p(.94,.11),p(.31,.25,.09),CHALK);
+     if(i%4===0){
+      const a=p(.32,out+.42,-.25);
+      cyl(mesh,...a,.48,.53,.26,col(0xb29467),5);
+     }
+    }else if(alley){
+     mesh.quad(p(-1.55,0),p(1.55,0),p(1.55,.27),p(-1.55,.27),i%3?col(0xdfc49c):CHALK);
+    }else{
+     const tint=ice?col(i%2?0xf3f9f6:0xd7ebeb):col(i%2?0xa89475:0xbc9e7a);
+     mesh.tri(p(-1.8,.02),p(1.94,reach),p(-1.8,reach,.12),tint);
+     mesh.tri(p(-1.8,.04),p(1.8,.22+.18*roll),p(1.92,reach,.08),tint);
+    }
+   }
+  }
+ }
+}
 function drawTerrainFeature(mesh,f,t,clock,track){
  const water=f.kind==='floe'||f.kind==='current';
  const local=(along,side,high)=>{
@@ -36,35 +79,74 @@ function drawTerrainFeature(mesh,f,t,clock,track){
 }
 function raceFurniture(mesh,g,b,t,menu,eye,lite=false){
  const m=g.meet,clock=m?m.time:t,focus=m?.spectatorEye||b;
+ if(g.r.revision>=8)drawShoreLife(mesh,g,focus,t,lite);
+ if(g.r.id===3&&g.r.coastal)drawSaltLife(mesh,g.r,focus,t,lite);
+ venueMotion(mesh,g.r,g,t,lite);
+ if(pinePartner(g.r)){
+  drawPineRoads(mesh,g,focus,t,lite);
+  summitLife(mesh,courses[11],focus,t,lite);
+  summitRapids(mesh,courses[11],focus,t,lite);
+ }
+ if((g.r.id===8||g.r.summit)&&g.r.tour)gorgeFlow(mesh,focus,t,lite);
  if(g.r.district)townLife(mesh,g.r,menu&&eye?{x:eye[0],z:eye[2]}:focus,t,lite);
- if(!menu)battleFields(mesh,m,focus,t);
+ if(g.r.world.piers?.length)harborLife(mesh,g.r,menu&&eye?{x:eye[0],z:eye[2]}:focus,t,lite);
+ if(!menu){
+  drawCrashScene(mesh,m,focus,lite);
+  battleFields(mesh,m,focus,t);
+  drawItemEffects(mesh,g,b,t,focus,lite);
+ }
+ if(g.mechanisms&&g.r.tour?.devices)drawCourseDevices(mesh,g,focus,t,lite);
+ if(g.mechanisms&&g.r.revision>=8)channelMargins(mesh,g.r,focus,t,lite);
  if(g.mechanisms)for(const f of g.r.world.features){
   if((f.x-focus.x)**2+(f.z-focus.z)**2>155**2)continue;
   const p=(l,s,y)=>featurePoint(f,l,s,y);
-  if(f.kind==='box'){
+  if(f.kind==='apex'){
+   if(!menu)chargeBeacon(mesh,f,t,g);
+  }else if(f.kind==='box'){
    if((!menu&&(!m||m.rule.grid===1))||m?.crates.has(f.id)||menu&&g.solo)continue;
    drawCrate(mesh,f,t);
   }else if(f.kind==='boom'){
    const angle=clock*1.37+f.phase,c=Math.cos(angle),s=Math.sin(angle);
+   // The rotor tips and the edge of the swept area have the same radius.
+   for(let j=0;j<16;j++){
+    const arc=(v,d)=>{const a=angle+v*TAU/16;
+     const q=p(d*Math.cos(a),d*Math.sin(a),.11);
+     if(f.h<.55)q[1]=waterHeight(q[0],q[2],t,g.r.id)+.12;
+     return q;};
+    mesh.quad(arc(j,7.15),arc(j+.56,7.15),arc(j+.56,7.45),arc(j,7.45),j%2?GOLD:RED);
+   }
+   for(const sign of [-7,7])tube(mesh,p(c*sign,s*sign,.78),p(c*sign,s*sign,1.8),.42,.31,RED,6);
    for(let i=-4;i<4;i++){const u=i*1.75,v=u+1.75;tube(mesh,p(c*u,s*u,1.18),p(c*v,s*v,1.18),.32,.32,i%2?GOLD:NAVY,5);}
   }else if(f.kind==='lock'){
-   const gap=lockCenter(f,clock);
+   const gap=lockCenter(f,clock,m),held=lockBlend(f,clock,m)===0;
    for(const sign of [-1,1]){
-    const edge=gap+sign*lockGap,start=sign*f.w;
-    for(let i=0;i<5;i++){const a=lerp(start,edge,i/5),d=lerp(start,edge,(i+1)/5);mesh.quad(p(0,a,.45),p(0,d,.45),p(0,d,1.6),p(0,a,1.6),i%2?NAVY:GOLD);}
-    tube(mesh,p(0,edge,.25),p(0,edge,2.05),.18,.15,MINT,5);
+    const edge=gap+sign*lockGap(f),start=sign*f.w;
+    for(let i=0;i<5;i++){const a=lerp(start,edge,i/5),d=lerp(start,edge,(i+1)/5);mesh.quad(p(0,a,.45),p(0,d,.45),p(0,d,1.6),p(0,a,1.6),i%2?NAVY:held?MINT:GOLD);}
+    tube(mesh,p(0,edge,.25),p(0,edge,2.45),.19,.17,MINT,5);
+    for(const h of [.86,1.9]){
+     const point=(d,y)=>p(-.28,edge+sign*d,h+y);
+     mesh.quad(point(.16,0),point(.46,0),point(1.24,.52),point(.92,.52),CHALK);
+     mesh.quad(point(.16,0),point(.46,0),point(1.24,-.52),point(.92,-.52),CHALK);
+    }
+    for(let i=0;i<5;i++){
+     const at=(u,d)=>{const q=p(u,gap+sign*(lockGap(f)-d),.12);
+      if(f.h<.55)q[1]=waterHeight(q[0],q[2],t,g.r.id)+.13;return q;};
+     const u=-16+i*3.1+mod(clock*4,3.1);
+     mesh.quad(at(u,.45),at(u,.86),at(u+1.8,.86),at(u+1.8,.45),guideTint);
+    }
    }
   }else if(f.kind==='floe'||f.kind==='current'||f.kind==='vent'||f.kind==='blueIce'||f.kind==='powder'||f.kind==='sandbed'){
    drawTerrainFeature(mesh,f,t,clock,g.r.id);
   }
  }
  if(!m||menu)return;
+ if(g.showGuide&&!b.reverse&&!g.offTime&&!g.done)drawRouteGuide(mesh,g,t);
  drawCrateBursts(mesh,m,focus,t,eye);trackSpeedLines(mesh,g,b,t);
  for(const a of m.racers){
   if(!visibleRacer(a)||(a.b.x-focus.x)**2+(a.b.z-focus.z)**2>110**2)continue;
   const car=a===g?b:competitorPose(a,sat(1-(g.seaTime-t)/STEP)),fx=Math.sin(car.yaw),fz=-Math.cos(car.yaw),rear=(u,side,y)=>[car.x+fx*u-fz*side,car.y+y,car.z+fz*u+fx*side];
   if(a.bank>.023&&car.slide>.2&&!car.flight){
-   const ready=a.bank>=.065,tone=ready?GOLD:MINT,load=sat(a.bank/.065);
+   const ready=a.bank>=driftReady,tone=!ready?MINT:a.chain>=2?col(0xff9be3):a.chain?col(0x7adeff):GOLD,load=sat(a.bank/driftReady);
    for(const sign of [-1,1])for(let j=0;j<(ready?3:2);j++){
     const phase=mod(t*(ready?5:3)+j*.34+sign*.18,1),back=(-1.28-phase*1.72)*a.model.length,side=sign*(a.model.width+.13+phase*.49),level=.16+.22*Math.sin(phase*PI);
     mesh.tri(rear(back,side-.043,level),rear(back,side+.054,level+.05),rear(back-.31-load*.35,side+sign*.17,level+.14),tone);
@@ -81,26 +163,7 @@ function raceFurniture(mesh,g,b,t,menu,eye,lite=false){
      mesh.quad(coil(u,-w),coil(v,-w),coil(v,w),coil(u,w),i%5===0?CHALK:violet);}
    }
   }
-  const hit=a.hitSpot,age=hit?t-hit.t:2;
-  if(hit&&hit.wet&&age>=0&&age<.40){
-   // The crest opens away from the point of impact, then collapses back to the free surface.
-   const angle=Math.atan2(hit.nz??0,hit.nx??1),u=age/.40,w=hit.strength;
-   let prev=null;
-   for(let j=0;j<=9;j++){
-    const az=angle+(j/9-.5)*2.85,dx=Math.cos(az),dz=Math.sin(az),crest=Math.sin(j/9*PI);
-    const reach=(.27+u*(1.15+1.65*w))*(.82+.18*crest),x=hit.x+dx*reach,z=hit.z+dz*reach;
-    const y=waterHeight(x,z,t,a.r.id)+.028,up=(.30+1.08*w)*Math.sin((.08+.92*u)*PI)*crest*(j%2?.84:1);
-    const foot=[x,y,z],lip=[x+dx*u*.32,y+up,z+dz*u*.32],edge=[lip[0],lip[1]-.082*crest,lip[2]];
-    if(prev){mesh.quad(prev.foot,foot,edge,prev.edge,col(0x77c8ca));mesh.quad(prev.edge,edge,lip,prev.lip,CHALK);}
-    prev={foot,lip,edge};
-   }
-  }
-  if(hit&&!hit.wet&&age>=0&&age<.34){
-   for(let j=0;j<8;j++){const angle=j*2.40+(a.slot||0),dx=(Math.cos(angle)+.8*(hit.nx||0))*(3+j%4),dz=(Math.sin(angle)+.8*(hit.nz||0))*(3+j%4),up=2.7+j%3;
-    const tip=u=>[hit.x+dx*u,hit.y+up*u-4.9*u*u,hit.z+dz*u];
-    const q=tip(age*.50),p=tip(age+.034),wide=.035*(1-age/.34)*(.4+hit.strength);
-    mesh.tri([q[0]-dz*wide,q[1],q[2]+dx*wide],[q[0]+dz*wide,q[1],q[2]-dx*wide],p,j%3?GOLD:CHALK);}
-  }
-  tireTracks(mesh,a,t,lite,(car.x-focus.x)**2+(car.z-focus.z)**2<35**2);
+  landingGrit(mesh,a,t,lite);
+  roadContactMesh(mesh,a,t,lite||a!==g,eye);
  }
 }

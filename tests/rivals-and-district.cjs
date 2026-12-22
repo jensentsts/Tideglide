@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {catalog, manifest, read} = require('../server/assets.cjs');
 const source = [...manifest.engine, 'client/replay/recording.js', 'client/replay/playback.js'].map(read).join('\n');
-const e = new Function('TideData',source+'\nreturn {courses,makeMeet,FORMATS,STEP,tickMeet,standings,recordedCourse,rivalSetup,RaceFilmWriter,RaceFilmReader};')(catalog());
+const e = new Function('TideData',source+'\nreturn {course,ROUTES,courses,makeMeet,FORMATS,STEP,tickMeet,standings,recordedCourse,rivalSetup,RaceFilmWriter,RaceFilmReader};')(catalog());
 const options = [{vehicle:0,level:'rookie'},{vehicle:5,level:'ace'},{vehicle:2,level:'ace'}];
 const m = e.makeMeet(e.courses[10],1,e.FORMATS[0],11,options);
 assert.deepEqual(m.racers.slice(1,4).map(a=>[a.vehicle,a.ai.level]),[[0,'rookie'],[5,'ace'],[2,'ace']]);
@@ -64,7 +64,12 @@ for(const person of town.residents)for(const step of [-person.length,0,person.le
  assert.ok(q.dist>q.w,'resident inside a race lane');
 }
 for(const r of e.courses.filter(c=>c.chicanes.length)){
- assert.ok(r.length>e.recordedCourse(r.id).length);
+ // Compare to the same alignment without the offsets. Earlier editions use different streets.
+ const spec=e.ROUTES[r.id];
+ const straight=e.course({...spec,design:{...spec.design,chicanes:[]}},r.id);
+ assert.ok(r.length>straight.length,r.name+' chicanes should extend the same base route');
+ for(const b of r.topology.branches)for(const z of r.chicanes)
+  assert.ok(b.end<=z.start||b.start>=z.end,r.name+' shared slalom must be mandatory');
  for(const z of r.chicanes){const turns=z.apex.map(s=>{const a=r.at(s-9).yaw,b=r.at(s+9).yaw;return Math.atan2(Math.sin(b-a),Math.cos(b-a));});
   assert.ok(turns.some(k=>k>.16)&&turns.some(k=>k<-.16),r.name+' needs opposing steering inputs');
   assert.ok(z.apex.every(s=>r.at(s).kind!=='water'));
@@ -73,7 +78,7 @@ for(const r of e.courses.filter(c=>c.chicanes.length)){
 function timedLap(id,level){
  const trial=e.makeMeet(e.courses[id],1,e.FORMATS[2]),a=trial.racers[0];
  a.slot=1;a.bot=true;a.ai.ace=level==='ace';a.ai.level=level;
- while(!trial.over&&trial.time<140)e.tickMeet(trial,{});
+ while(!trial.over&&trial.time<trial.r.medals[2])e.tickMeet(trial,{});
  assert.ok(a.finishTime);return a;
 }
 for(const id of [5,8,9,10]){const regular=timedLap(id,'pro'),ace=timedLap(id,'ace');assert.equal(ace.penalty,0);assert.ok(ace.finishTime<regular.finishTime,e.courses[id].name);}

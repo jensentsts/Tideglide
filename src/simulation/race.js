@@ -3,28 +3,67 @@ function sampleStart(signal,remaining,held){
  if(!held)signal.armed=false;signal.held=held;
 }
 function launchAssist(g){g.miniTimer=.43;g.launchUntil=g.seaTime+.43;g.kickScale=.68;g.boostAt=g.seaTime;}
-const boundarySeconds=3,nitroRefill=1/12,respawnProtection=1.65;
+const boundarySeconds=5,nitroRefill=1/12,respawnProtection=1.65;
 function updateBoundary(g,n,dt){
- const outside=n.dist-drivingWidth(n)>(g.offKind==='edge'?0:.45);
+ const outside=!n.bay&&(n.detached||n.dist-drivingWidth(n)>(g.offKind==='edge'?0:.45));
  const roaming=!!g.meet?.rule.freeRoam;
  if(outside&&!roaming){
-  // Re-entering during the rescue fade retains urgency and the remaining grace.
-  if(!g.offTime&&g.rescueCarry)g.offTime=Math.min(boundarySeconds-.15,g.alertHeat*boundarySeconds);
+  // A new excursion always gets the whole window. The audio fade after
+  // recovery is cosmetic and must never subtract from the next attempt.
   g.offTime=Math.min(boundarySeconds,g.offTime+dt);
-  g.alertHeat=Math.max(g.alertHeat,sat(g.offTime/boundarySeconds));
+  g.alertHeat=sat(Math.max(g.alertHeat+dt/boundarySeconds,g.offTime/boundarySeconds));
  }else{
   g.offTime=0;g.alertHeat=Math.max(0,g.alertHeat-dt/(g.rescueCarry?respawnProtection:.36));if(g.alertHeat===0)g.rescueCarry=false;
  }
  g.alertPhase=mod(g.alertPhase+dt*(.72+1.96*g.alertHeat),1);
- g.offKind=outside?'edge':'';g.returnS=n.s;g.returnLine=n.line;
+ g.offKind=outside?'edge':'';g.returnS=n.remote!==undefined?g.safe:n.s;g.returnLine=n.remote!==undefined?g.safeLine:n.line;
  return !roaming&&outside&&g.offTime>=boundarySeconds-1e-8;
 }
 // All parallel racing lines share a longitudinal coordinate. Integrate signed travel so
 // reversing, teleporting or oscillating across the stripe cannot earn a lap.
 function updateRaceDistance(g,n){
  const r=g.r,b=g.b,prev=g.prev,previous=g.progress,delta=trackDelta(n.s,previous,r);
- const inside=n.dist<=drivingWidth(n)+.45,moved=Math.hypot(b.x-prev.x,b.z-prev.z);
- if(inside&&Math.abs(delta)<=1+5*moved)g.lapDistance+=delta;
+ if(n.remote!==undefined){
+  g.excursion??={at:g.outsideRun?.s??previous};
+  g.outsideRun=null;
+  return '';
+ }
+ if(g.excursion){
+  if(n.dist>drivingWidth(n)+.45)return '';
+  // A far-away rejoin cannot exchange a scenic detour for race distance.
+  const change=trackDelta(n.s,g.excursion.at,r);
+  if(!g.meet?.rule.freeRoam&&Math.abs(change)>48&&recover(g,true))return 'rescue';
+  g.lapDistance+=Math.min(0,change);g.progress=n.s;g.excursion=null;
+  return '';
+ }
+ const inside=n.bay||!n.detached&&n.dist<=drivingWidth(n)+(g.offKind==='edge'?0:.45),moved=Math.hypot(b.x-prev.x,b.z-prev.z);
+ let reconciled=false;
+ if(!g.meet?.rule.freeRoam&&r.revision>=6){
+  if(!inside&&!g.outsideRun)g.outsideRun={s:previous,metres:0,x:prev.x,z:prev.z};
+  const run=g.outsideRun;
+  if(run){
+   run.metres+=moved;
+   for(const gate of timingLines(r)){
+    if(Math.abs(b.x-gate.x)>64||Math.abs(b.z-gate.z)>64)continue;
+    if(crossedTiming(prev,b,gate))(run.crossed??=new Set()).add(gate.s);
+   }
+  }
+  if(inside){
+   g.outsideRun=null;
+   if(run){
+    const result=scoreExcursion(g,n,run);
+    if(result)return result;
+    reconciled=true;
+   }else if(Math.abs(delta)>1+5*moved){
+    // Adjacent decks can exchange the nearest line without an
+    // out-of-bounds sample. Debit reverse transfers symmetrically.
+    const result=scoreExcursion(g,n,{s:previous,metres:moved});
+    if(result)return result;
+    reconciled=true;
+   }
+  }
+ }
+ if(!reconciled&&inside&&Math.abs(delta)<=1+5*moved)g.lapDistance+=delta;
  g.progress=n.s;
  if(!inside)return '';
  const line=r.at(0),front=(p)=>(p.x-line.x)*line.fx+(p.z-line.z)*line.fz;
@@ -42,35 +81,80 @@ function updateRaceDistance(g,n){
    }
   }
  }
- if(n.dist<n.w-1.8&&!b.flight&&b.rampId<0){g.safe=n.s;g.safeLine=n.line;g.safeDistance=g.lapDistance;}
+ if(n.dist<n.w-1.8&&!b.flight&&!b.tumbling&&!b.onShoe&&b.rampId<0&&!(g.r.decks||g.r.flights).some(f=>n.s>f.start-74&&n.s<f.end+6)){g.safe=n.s;g.safeLine=n.line;g.safeDistance=g.lapDistance;}
  return '';
+}
+const driftReady=.044,linkWindow=2.65;
+function driftKick(chain){return .65+.16*(chain-1);}
+function resetDrift(g){
+ g.chain=g.driftTime=g.driftSide=g.bank=g.pendingPoints=g.chainSpray=0;
+ g.linkUntil=-1;g.lastSlip=-Infinity;
+}
+function driftStep(g,input,dt,ignition){
+ const b=g.b;
+ if(b.tumbling||b.reverse||input.reverse||g.offTime>.12||g.seaTime-g.lastImpact<.16&&g.impact>.36){
+  resetDrift(g);g.miniTimer=0;return false;
+ }
+ if(g.seaTime>g.linkUntil&&g.seaTime-(g.lastSlip??-Infinity)>.17)g.chain=0;
+ const sliding=input.drift&&b.speed>8&&!b.flight&&!g.offTime&&(input.brake||0)<.7;
+ // Require an actual reversal of sideslip. Merely tapping left and right
+ // on a straight never earns the second stage.
+ const direction=Math.abs(b.slip)>.055?Math.sign(b.slip):0;
+ const transfer=sliding&&direction&&g.driftSide&&direction!==g.driftSide;
+ let fired=false;
+ if(!sliding||transfer){
+  const valid=g.driftTime>=.16&&g.bank>=driftReady;
+  if(valid){
+   g.chain=Math.min(3,g.chain+1);g.chainAt=g.seaTime;g.linkUntil=g.seaTime+linkWindow;
+   g.energy=sat(g.energy+g.bank+.035+.045*(g.chain-1));
+   g.eventAt=g.t;g.lastEvent='';fired=true;
+   if(ignition&&!b.flight&&b.contact>.65&&(input.brake||0)<.12){
+    const extra=sat((g.bank-driftReady)/.24);
+    g.miniTimer=Math.max(g.miniTimer,.44+.22*(g.chain-1)+.26*extra);
+    // A drift finished under power re-ignites the jets. The unspent
+    // part of the mini boost carries on if the nitro key is released.
+    g.kickScale=driftKick(g.chain);g.boostAt=g.seaTime;
+    g.chainSpray=.69+.12*(g.chain-1);
+   }
+  }
+  if(g.bank>=.025)g.driftPoints+=Math.round(g.pendingPoints*(1+.28*Math.max(0,g.chain-1)));
+  g.driftTime=g.driftSide=g.bank=g.pendingPoints=0;
+ }
+ if(sliding){
+  if(direction)g.driftSide=direction;
+  const grip=sat((Math.abs(b.slip)-.027)/.255)*b.slide*sat(b.speed/21);
+  if(grip>.075){g.driftTime+=dt;g.lastSlip=g.seaTime;}
+  g.bank=Math.min(.58,g.bank+dt*.59*grip);
+  if(!g.off)g.pendingPoints+=dt*115*grip;
+ }
+ return fired;
 }
 function advance(g,input,dt=STEP){
  if(g.done)return '';
  const b=g.b,r=g.r;Object.assign(g.prev,b);g.t+=dt;g.seaTime+=dt;
  let event='';
  if(!input.boost)g.lock=false;
- const forward=!input.reverse&&!b.reverse,ignition=forward&&g.seaTime>=g.nitroCutUntil,freeBoost=g.turbo>0,boost=ignition&&(freeBoost||input.boost&&!g.lock&&g.energy>.001)&&(input.brake||0)<.12;
- if(boost){if(!g.boosting&&g.seaTime-g.lastKick>.62&&(freeBoost||g.energy>.07)){event='boost';g.boostAt=g.lastKick=g.seaTime;g.kickScale=1;if(!freeBoost)g.energy-=.035;}if(!freeBoost){g.energy=Math.max(0,g.energy-dt*.32);if(g.energy<=.001)g.lock=true;}}
- else g.energy=sat(g.energy+dt*nitroRefill);
- g.boosting=boost;g.miniTimer=Math.max(0,g.miniTimer-dt);
- if(!ignition||(input.brake||0)>.12||g.offTime>.12)g.miniTimer=0;
- const hit=hullMotion(g,input,dt,boost?1:g.miniTimer>0?.64:0);
- if(forward&&input.drift&&b.speed>8&&!b.flight&&g.offTime===0&&(input.brake||0)<.7){
-  g.bank=Math.min(.58,g.bank+dt*.40*sat(Math.abs(b.slip)/.48)*b.slide*sat(b.speed/23));
-  if(!g.off)g.pendingPoints+=dt*105*sat(Math.abs(b.slip)/.55)*b.slide*sat(b.speed/25);
- }else if(g.bank>0){
-  if(g.bank>=.025){g.driftPoints+=Math.round(g.pendingPoints);}
-  if(g.bank>=.065){
-   g.energy=sat(g.energy+g.bank);event='drift';g.eventAt=g.t;g.lastEvent='';
-   if(ignition&&!input.drift&&!boost&&!b.flight&&g.offTime===0&&b.contact>.65&&(input.brake||0)<.12){
-    g.miniTimer=.29+.30*sat((g.bank-.065)/.23);g.kickScale=.62;g.boostAt=g.seaTime;
-   }
-  }g.bank=g.pendingPoints=0;
+ const forward=!input.reverse&&!b.reverse,ignition=forward&&!b.tumbling&&g.seaTime>=g.nitroCutUntil;
+ const enabled=ignition&&(input.brake||0)<.12,free=enabled&&g.turbo>0;
+ // 70% is an ignition threshold. A held valve may drain to empty.
+ // A pad or item cannot silently arm an empty tank for air steering.
+ const nitro=!!(enabled&&input.boost&&!g.lock&&(g.nitroOn?g.energy>.001:g.energy>=nitroIgnition)&&(!free||b.flight||g.nitroOn));
+ const source=free?(g.seaTime<g.turboUntil?3:2):nitro?1:0,boost=!!source;
+ if(source&&g.boostSource!==source&&(source===3||g.seaTime-g.lastKick>.62)){
+  event='boost';g.boostAt=g.lastKick=g.seaTime;g.kickScale=source===3?1.32:source===2?.83:1;
  }
+ if(nitro&&(!free||b.flight)){
+  g.energy=Math.max(0,g.energy-dt*.32-(g.nitroOn?0:.035));if(g.energy<=.001)g.lock=true;
+ }else if(!boost)g.energy=sat(g.energy+dt*nitroRefill);
+ g.nitroOn=nitro;g.boostSource=source;g.boosting=boost;g.miniTimer=Math.max(0,g.miniTimer-dt);
+ if(!ignition||(input.brake||0)>.12||g.offTime>.12)g.miniTimer=0;
+ const mini=g.chainAt===g.boostAt?g.chainSpray:.64;
+ const hit=hullMotion(g,input,dt,boost?1:g.miniTimer>0?mini:0);
+ serviceCar(g,dt);
+ if(driftStep(g,input,dt,ignition))event='drift';
  if(hit)event='impact';
- const n=g.local;g.off=g.meet?.rule.freeRoam?0:sat((n.dist-drivingWidth(n))/8);
- const lapEvent=updateRaceDistance(g,n);if(lapEvent==='finish')return lapEvent;if(lapEvent)event=lapEvent;
+ const n=g.local;g.off=n.bay||g.meet?.rule.freeRoam?0:sat((n.dist-drivingWidth(n))/8);
+ const lapEvent=updateRaceDistance(g,n);if(lapEvent==='finish'||lapEvent==='rescue')return lapEvent;if(lapEvent)event=lapEvent;
  if(updateBoundary(g,n,dt)&&recover(g,true))return 'rescue';
  if(!g.bot){
   if(!g.meet||g.meet.rule.id==='ghost'){g.snap+=dt;if(g.snap>=1/15){g.snap%=1/15;if(g.t-g.replay.at(-1)[0]>.001&&g.replay.length<100000)g.replay.push(frame(g));}}
@@ -79,7 +163,11 @@ function advance(g,input,dt=STEP){
  return event;
 }
 function distanceScore(a){
- return a.laps*a.r.length+(a.finishTime===null?clamp(a.lapDistance,0,a.r.length-.01):0);
+ // While off track, show only the direct distance made toward a rejoin.
+ // Neither spins nor following a neighbouring road can bank a lap.
+ const run=a.outsideRun;
+ const provisional=run&&Number.isFinite(run.x)?Math.min(Math.hypot(a.b.x-run.x,a.b.z-run.z),Math.max(0,trackDelta(a.progress,run.s,a.r))):0;
+ return a.laps*a.r.length+(a.finishTime===null?clamp(a.lapDistance+provisional,0,a.r.length-.01):0);
 }
 function standings(m){
  return [...m.racers].sort((a,b)=>{
@@ -93,6 +181,10 @@ function visibleRacer(a){
  return a.outAt===null&&(!a.bot||a.finishTime===null||a.meet.time-a.finishTime<1.45);
 }
 const rivalLevels={rookie:'新秀',pro:'职业',ace:'王牌',legend:'传奇'};
+const botDifficulties={easy:'简单',standard:'标准',hard:'困难',master:'大师'};
+function normalizeDifficulty(value){
+ return typeof value==='string'&&Object.hasOwn(botDifficulties,value)?value:'standard';
+}
 const rivalDrivers=TideData.drivers;
 const driversById=new Map(rivalDrivers.map(driver=>[driver.id,driver]));
 function rivalSetup(list,slot){
@@ -147,11 +239,14 @@ function formGrid(r,entries){
  }
  return places;
 }
-function makeMeet(r,vehicle,rule,seaTime=0,rivals,homeDriver=null){
+function makeMeet(r,vehicle,rule,seaTime=0,rivals,homeDriver=null,difficulty='standard'){
  rule=roomRule(rule,rule.grid);
  r.world??=makeChart(r);
- const m={r,rule,spectating:driversById.has(homeDriver),time:0,racers:[],clouds:[],pulses:[],fields:[],pickups:[],crates:new Map(),draw:0,nextCut:20,deadline:rule.freeRoam?Infinity:rule.id==='relay'?Math.ceil(r.medals[1]*1.18):rule.seconds??Infinity,over:false,reason:''};
+ if(r.world.whirls)courseWhirls[r.id]=r.world.whirls;
+ const m={r,rule,spectating:driversById.has(homeDriver),time:0,racers:[],clouds:[],pulses:[],fields:[],pickups:[],itemEffects:[],crates:new Map(),draw:0,nextCut:20,deadline:rule.freeRoam?Infinity:rule.id==='relay'?Math.ceil(r.medals[1]*1.18):rule.seconds??Infinity,over:false,reason:''};
+ m.difficulty=normalizeDifficulty(difficulty);
  const grid=startingGrid(vehicle,rule,rivals,homeDriver),places=formGrid(r,grid);
+ m.signals=new Map();m.outages=new Map();m.roadState=newRoadState();
  for(const entry of grid){
   const i=entry.slot,a=freshTrial(r,seaTime,entry.vehicle),{q,side,x,z}=places[i],b=a.b;
   Object.assign(b,freshBoat(r,q.s,seaTime,MAIN_LINE,entry.vehicle),{x,z});
@@ -167,9 +262,14 @@ function makeMeet(r,vehicle,rule,seaTime=0,rivals,homeDriver=null){
 }
 function tickMeet(m,input,dt=STEP){
  if(m.over)return 'finish';
- m.time+=dt;let playerEvent='';
+ m.time+=dt;stepRoadParts(m);sampleSeaPoses(m);
+ if(m.outages.size)for(const [key,event] of m.outages)if(event.to<=m.time)m.outages.delete(key);
+ let playerEvent='';
  if(m.spectating)stepBuoys(m.racers[0],dt);
  m.clouds=m.clouds.filter(c=>(c.age+=dt)<5.2);m.pulses=m.pulses.filter(p=>(p.age+=dt)<.53);
+ for(let i=m.itemEffects.length-1;i>=0;i--){
+  const fx=m.itemEffects[i];if(m.time-fx.born>=fx.life)m.itemEffects.splice(i,1);
+ }
  while(m.pickups.length&&m.time-m.pickups[0].at>.85)m.pickups.shift();
  for(const [id,until] of m.crates)if(until<=m.time)m.crates.delete(id);
  for(const a of m.racers){
@@ -185,6 +285,7 @@ function tickMeet(m,input,dt=STEP){
   }
  }
  const player=m.racers[0],focus=m.racers[m.viewSlot??0],impactBefore=focus.lastImpact;updateFields(m,dt);traffic(m);if(focus.lastImpact!==impactBefore)playerEvent='impact';
+ traceTires(m);
  if(m.rule.id==='knockout'&&m.time+1e-7>=m.nextCut){
   const active=standings(m).filter(a=>!a.done),last=active.at(-1);last.outAt=m.time;last.done=true;m.nextCut+=20;
   if(active.length===2||!m.spectating&&last===player){m.over=true;m.reason=!m.spectating&&last===player?'淘汰':'获胜';}

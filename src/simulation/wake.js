@@ -5,31 +5,40 @@ function waterEffects(g,dt){
  const viewer=g.meet?.viewSlot,full=viewer==null?!g.bot:g.slot===viewer,target=g.meet?.spectatorEye||g.meet?.racers[viewer??0]?.b;
  const wet=(1-b.land)*b.contact,near=full||target&&Math.hypot(b.x-target.x,b.z-target.z)<65;
  if(near&&!b.flight){
-  const detail=full?1:.28;
-  g.sprayDebt+=dt*detail*wet*(sp*(90+103*skid+120*surge)+snap*105);
-  let portFlow,starboardFlow;while(g.sprayDebt>=1){
-   g.sprayDebt--;const stern=rand()<.40+.08*surge+.12*snap;
-   const side=b.slide>.22&&skid>.12&&rand()<.63?-Math.sign(b.slip):rand()<.5?-1:1;
+  const detail=full?1:.19;
+  // Short bursts break off the moving crest. Keep the coarse drops low and
+  // let the fine ones hang above them as the vehicle moves away.
+  const slam=sat(b.slam||0),bow=sat(b.bowLoad??1);
+  const burst=.95+.14*Math.sin(21*g.seaTime)+.11*Math.sin(43*g.seaTime);
+  const sprayRate=full?1:detail+.075*surge;
+  g.sprayDebt+=dt*sprayRate*wet*(sp*(433+254*skid+481*surge+224*slam)*burst*(.68+.32*bow)+snap*138);
+  let portFlow,starboardFlow;
+  while(g.sprayDebt>=1){
+   g.sprayDebt--;
+   const side=skid>.12&&rand()<.56*skid?-Math.sign(b.slip):rand()<.5?-1:1;
+   const mist=rand()<.24+.043*skid+.052*slam,stern=rand()<.20+.11*surge;
+   let x,y,z,vx,vy,vz;
    if(!stern){
-    const flow=side<0?(portFlow??=bowFlow(b,g.model,side,g.seaTime)):(starboardFlow??=bowFlow(b,g.model,side,g.seaTime));if(!flow)continue;
-    const s=bowSection(flow,.10+.78*rand()),lip=.78+.24*rand();
-    const x=s.x+s.dx*lip,z=s.z+s.dz*lip,y=waterHeight(x,z,g.seaTime,g.r.id)+.05+s.height*(.89+.11*rand());
-    const tail=smooth01((-(x-b.x)*fx-(z-b.z)*fz-.10)/1.60);
-    const carry=(.32+.22*rand())*(1-.86*tail),aft=.9+sp*(1.2+2.5*rand())+tail*(2.4+.095*b.speed);
-    const out=side*(1.5+rand()*(2.9+flow.fan));
-    const up=.30+rand()*(1.5+flow.lift*1.38);
-    drop(g,x,y,z,b.vx*carry+rx*out-fx*aft,up,b.vz*carry+rz*out-fz*aft,(.025+.094*rand()**2)*(1+.24*skid),.68+rand()*.49);
-    continue;
+    const flow=side<0?(portFlow??=bowFlow(b,g.model,side,g.seaTime)):(starboardFlow??=bowFlow(b,g.model,side,g.seaTime));
+    if(!flow)continue;
+    const u=.17+rand()*.44,s=bowSection(flow,u),lip=.24+.46*rand();
+    x=s.x+s.dx*lip;z=s.z+s.dz*lip;
+    y=waterHeight(x,z,g.seaTime,g.r.id)+pressureLift(b,g.model,x,z)+.024+s.height*(.24+.63*rand());
+    const carry=(.65+.23*rand())*(1-.61*smooth01((u-.28)/.45));
+    const out=side*(2.15+rand()*(2.63+2.64*flow.fan))*sp;
+    const aft=1.2+rand()*1.9+u*3.7;
+    vx=b.vx*carry+rx*out-fx*aft;vz=b.vz*carry+rz*out-fz*aft;
+    vy=(.66+rand()**1.72*(2.64+flow.lift*3.5+1.32*slam))*sp;
+   }else{
+    const along=-2.12*g.model.length,d=side*g.model.width*(.43+.44*rand());
+    x=b.x+fx*along+rx*d;z=b.z+fz*along+rz*d;
+    y=waterHeight(x,z,g.seaTime,g.r.id)+.12;
+    const out=side*(.8+rand()*3.1)*(1+surge*.56),aft=4.2+6.2*surge+rand()*3;
+    vx=rx*out-fx*aft;vz=rz*out-fz*aft;
+    vy=sp*(1.5+rand()**1.45*(2.6+2.6*surge));
    }
-   const outside=1+.52*Math.max(0,-side*b.slip/.48);
-   const station=-2.05*g.model.length;
-   const across=side*g.model.width*(.62+.12*rand());
-   const x=b.x+fx*station+rx*across,z=b.z+fz*station+rz*across;
-   const port=side*outside*(.70+2.8*rand())*(1+surge);
-   const carry=.10,aft=6.0+8.9*surge+rand()*3;
-   const up=2.3+rand()*(3.6+4.6*surge);
-   const y=waterHeight(x,z,g.seaTime,g.r.id)+.10;
-   drop(g,x,y,z,b.vx*carry+rx*port-fx*aft,up,b.vz*carry+rz*port-fz*aft,(.044+rand()**2*.15)*(1+.44*surge),.5+rand()*.47);
+   const radius=mist?.073+.115*rand():stern?.011+.023*rand():.008+.017*rand()**1.6;
+   drop(g,x,y,z,vx,vy,vz,radius*(.64+.36*sp),mist?.12+.16*rand():.16+.20*rand(),mist);
   }
   // Surface wash directly over the engaged stern screw, including from a standing start.
   const shaft=Math.abs(b.shaftRate||0)/38,immersed=wet*(1-b.driveBlend);
@@ -45,9 +54,11 @@ function waterEffects(g,dt){
  }
  let count=0;
  for(const p of g.spray){
-  p.age+=dt;p.vy-=9.81*dt;p.vx*=Math.exp(-dt*.45);p.vz*=Math.exp(-dt*.45);p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=p.vy*dt;
+  p.age+=dt;
+  const drag=Math.exp(-dt*(p.mist?4.1:.59));
+  p.vy=p.vy*drag-dt*(p.mist?3.4:9.81);p.vx*=drag;p.vz*=drag;p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=p.vy*dt;
   if(p.age>p.life)continue;
-  if(p.vy<0&&p.y<waterHeight(p.x,p.z,g.seaTime,g.r.id)){if(full&&p.phase>.94)splashRing(g,p.x,p.z,.28+p.r*2.8);continue;}
+  if(p.vy<0&&p.y<waterHeight(p.x,p.z,g.seaTime,g.r.id)){if(full&&!p.mist&&p.phase>.979)splashRing(g,p.x,p.z,.28+p.r*2.8);continue;}
   g.spray[count++]=p;
  }
  g.spray.length=count;stepTireDebris(g,dt);

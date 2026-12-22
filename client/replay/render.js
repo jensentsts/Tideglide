@@ -7,7 +7,7 @@ function renderRaceFilm(stamp,dt){
   if(w.time===reader.tape.duration){w.playing=false;w.dirty=true;updateFilmPlay();syncGameMusic();}
  }
  const resized=w.w!==W||w.h!==H,flightActive=w.view==='free'&&flightMoving(w.flight);
- if(!resized&&!w.dirty&&((!w.playing||w.dragging)&&!flightActive||stamp-w.lastDraw<(renderer instanceof Soft?1000/24:1000/60)-1))return;
+ if(!resized&&!w.dirty&&((!w.playing||w.dragging)&&!flightActive||renderer instanceof Soft&&stamp-w.lastDraw<1000/30-1))return;
  const cameraDt=w.lastDraw===-Infinity?0:Math.min(.12,(stamp-w.lastDraw)*.001);
  w.lastDraw=stamp;w.w=W;w.h=H;
  race.viewSlot=w.focus;
@@ -37,7 +37,7 @@ function renderRaceFilm(stamp,dt){
   if(a.offTime>0){a.local=course.locate(b.x,b.z,a.progress,a.line);a.returnLine=a.line;a.returnS=a.progress;}else a.local=null;
   drawInk(cam,b,a,a.seaTime,true,false);
  }
- updateFilmStandings(w,order);filmTelemetry(w,a,cam,order,stamp);
+ updateFilmStandings(w,order);filmTelemetry(w,a,cam,order,stamp);drawDriverTags(w,cam,order,stamp);
  if(w.view==='overview')placeFilmMarkers(w,cam,order);
  if(race.rule.freeRoam){
   const format=race.rule.name+' · 第 '+(order.indexOf(a)+1)+' 名 · '+lapReadout(race.rule,a.laps);

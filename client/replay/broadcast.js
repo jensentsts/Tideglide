@@ -8,7 +8,6 @@ filmScreen.insertBefore(broadcastLayer,filmUI.desk);
 const broadcastUI={tags:broadcastLayer.querySelector('.pilotTags'),lines:broadcastLayer.querySelector('svg'),map:broadcastLayer.querySelector('canvas'),name:broadcastLayer.querySelector('.filmRadar b'),
  focus:broadcastLayer.querySelector('.filmFocus'),focusRank:broadcastLayer.querySelector('.filmFocus b'),helmet:broadcastLayer.querySelector('.broadcastHelmet'),focusName:broadcastLayer.querySelector('.filmFocus strong'),focusCar:broadcastLayer.querySelector('.filmFocus span'),
  inventory:broadcastLayer.querySelector('.filmInventory'),slots:[...broadcastLayer.querySelectorAll('.itemSlot')],dial:broadcastLayer.querySelector('.gauges'),wake:broadcastLayer.querySelector('.recallDesk')};
-for(const k of ['speed','energy','fill','bank','speedArc','speedNeedle','boostname'])broadcastUI[k]=broadcastUI.dial.querySelector('.'+k);
 function foldFilmDesk(w,fold){
  if(w.folded===fold)return;
  w.folded=fold;w.dirty=true;filmScreen.dataset.folded=String(fold);
@@ -38,7 +37,7 @@ function setupBroadcast(w){
  });
  w.radarAt=-Infinity;
 }
-function drawDriverTags(w,cam,order,stamp){
+function drawDriverTags(w,cam,order,stamp,alpha=1){
  if(w.view!=='broadcast')return;
  const race=w.race,W=cam.w,H=cam.h,compact=W<660,th=compact?18:22;
  const occupied=[],ranked=[race.racers[w.focus],...order.filter(a=>a.slot!==w.focus)];
@@ -50,7 +49,8 @@ function drawDriverTags(w,cam,order,stamp){
  }
  const blocks=w.safeRects.slice(),grid=cameraIndex(race.r.world);
  for(const a of ranked){
-  const focus=a.slot===w.focus,l=w.labels[a.slot],b=a.b,head=[b.x,b.y+2.05,b.z],p=project(cam,head);
+  const focus=a.slot===w.focus,l=w.labels[a.slot],b=a.b,prev=a.prev;
+  const head=[lerp(prev.x,b.x,alpha),lerp(prev.y,b.y,alpha)+2.05,lerp(prev.z,b.z,alpha)],p=project(cam,head);
   const tw=(compact?25:29)+Array.from(a.displayName).length*(compact?11:13);
   let pos=null;
   if(visibleRacer(a)&&p.z>1&&p.z<(focus?185:105)&&p.x>0&&p.x<W&&p.y>0&&p.y<H&&occupied.length<(compact?3:4)){
@@ -84,14 +84,8 @@ function filmTelemetry(w,a,cam,order,stamp){
   drawMap(ui.map,w.race.r,a.b,w.race,a.slot);w.radarAt=stamp;w.radarTime=w.time;w.radarSlot=a.slot;w.radarW=cam.w;w.radarH=cam.h;
   ui.name.textContent=a.displayName;ui.map.setAttribute('aria-label',a.displayName+'在赛道上的位置');ui.name.style.setProperty('--livery',paintColor(a.model));
  }
- drawDriverTags(w,cam,order,stamp);
  if(!w.folded)return;
- const speed=Math.round(a.b.speed*3.6),supply=Math.round(a.energy*100);
- if(ui.speed.textContent!==String(speed)){
-  ui.speed.textContent=String(speed);const frac=sat(speed/dialLimit);ui.speedArc.setAttribute('stroke-dasharray',100*frac+' 100');ui.speedNeedle.setAttribute('transform','rotate('+(-116+dialSweep*frac)+' 110 103)');
- }
- if(ui.energy.textContent!==supply+'%'){ui.energy.textContent=supply+'%';ui.fill.setAttribute('stroke-dasharray',supply+' 100');ui.bank.setAttribute('stroke-dasharray','0 100');}
- ui.dial.dataset.reverse=a.b.reverse?'yes':'no';ui.dial.dataset.firing=a.b.jet>.3?'yes':'no';ui.boostname.textContent=a.b.jet>.3?'冲刺':a.b.slide>.45?'漂移':'氮气';
+ paintRaceDial(ui.dial,a,a.b);
  ui.inventory.hidden=w.race.racers.length===1;
  for(const [i,item] of [a.item,a.reserveItem].entries()){
   const slot=ui.slots[i];if(slot.dataset.item===(item||''))continue;

@@ -28,7 +28,7 @@ function legendControls(a,m,q,guide,plan,err,following,precision,lineUp,blind){
  const can=(safe||clearAlley)&&heading<.78&&limit>b.speed-1.2&&a.turbo<.05&&a.miniTimer<.08;
  const request=ai.racePlan.boost||finish&&a.energy>.12||ai.racePlan.exit&&heading<.33&&b.speed<cap*(b.land>.55?1.30:1.40)&&a.energy>.17;
  if(request&&can&&!ai.input.boost)ai.pulseEnd=time+.40;
- const boost=!brake&&blind<.53&&a.energy>.01&&(lineUp&&a.progress<flyway.landing||can&&
+ const boost=!brake&&blind<.53&&a.energy>=(a.nitroOn?.01:nitroIgnition)&&(lineUp&&a.progress<flyway.landing||can&&
   (request||time<(ai.pulseEnd??0))&&!(a.bank>=.065&&!drift)&&b.speed<cap*1.52);
  const steer=err*2.72+b.slip*(grip?.85:.55)+clamp(k*b.speed*.36,-.48,.48)-b.omega*.15+
    (drift?(ai.swing||0)*.61:0);

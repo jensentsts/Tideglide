@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const {manifest, read, catalog} = require('../server/assets.cjs');
-const files = [...manifest.engine, 'src/render/propeller.js', 'src/render/vehicles.js', 'src/render/jet-effects.js', 'src/render/water-effects.js'];
+const files = [...manifest.engine, 'src/render/propeller.js', 'src/render/coachwork.js', 'src/render/racing-parts.js', 'src/render/wheel-wells.js', 'src/render/vehicles.js', 'src/render/jet-effects.js', 'src/render/water-effects.js'];
 const names = 'courses,FORMATS,VEHICLES,makeMeet,tickMeet,readContest,tacticalItem,bowFlow,bowSection,bowWaveSheet,thrustPlumes,thrustSurface,exhaustTracers,exhaustPort,transformBoat,wakeSample';
 const e = new Function('TideData', files.map(read).join('\n') + '\nreturn {' + names + '};')(catalog());
 
@@ -40,7 +40,7 @@ function combat() {
 function racePlan() {
  const m=e.makeMeet(e.courses[0],1,e.FORMATS[2],8,[],'volta'),a=m.racers[0];
  let grip=0,slides=0,thrust=0,releases=0,plannedExits=0,held=0;
- while(!m.over&&m.time<150){
+ while(!m.over&&m.time<m.r.medals[2]){
   const before=a.ai.racePlan,bank=a.bank;e.tickMeet(m,{});
   if(bank>a.bank+.05)releases++;
   if(before===a.ai.racePlan){held++;continue;}

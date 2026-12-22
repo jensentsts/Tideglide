@@ -1,8 +1,8 @@
 // Times are seconds; distances and closing speeds are in course metres and metres per second.
 const driverTiming={
- rookie:{reaction:.12,scan:.38,stalled:1.25,forkMargin:.85,charge:.43,bank:.083,carve:.66,pause:1.05},
- pro:{reaction:.073,scan:.26,stalled:1.02,forkMargin:.32,charge:.57,bank:.095,carve:.74,pause:.63},
- ace:{reaction:.048,scan:.19,stalled:.88,forkMargin:.08,charge:.71,bank:.105,carve:.81,pause:.38},
+ rookie:{reaction:.12,scan:.38,stalled:1.25,forkMargin:.85,charge:.705,bank:.083,carve:.66,pause:1.05},
+ pro:{reaction:.073,scan:.26,stalled:1.02,forkMargin:.32,charge:.775,bank:.095,carve:.74,pause:.63},
+ ace:{reaction:.048,scan:.19,stalled:.88,forkMargin:.08,charge:.81,bank:.105,carve:.81,pause:.38},
  legend:{reaction:.044,scan:.14,stalled:.78,forkMargin:0,charge:.83,bank:.092,carve:.85,pause:.24}
 };
 function raceUrgency(a,m){
@@ -94,12 +94,15 @@ function unstickDriver(a,m,timing){
  const elapsed=now-probe.at,gain=trackDelta(a.progress,probe.station,a.r);
  probe.at=now;probe.station=a.progress;
  if(gain>3){probe.tries=0;probe.stalled=0;return null;}
- const trying=ai.input.gas>.24&&!(ai.queued&&b.speed<2.5);
- if(now<2||now<(ai.escapeUntil??0)||!trying||a.offTime>1.1||b.speed>5||gain>1){
+ // A missed alley entrance can put the nose against a shop front. Back
+ // out while there is still room on the five-second return clock.
+ const stranded=a.offTime>.32&&b.speed<2.5&&!b.reverse&&now>(ai.escapeUntil??0)-.7;
+ const trying=stranded||ai.input.gas>.24&&!(ai.queued&&b.speed<2.5);
+ if(now<2||now<(ai.escapeUntil??0)&&!stranded||!trying||b.speed>5||gain>1){
   probe.stalled=0;return null;
  }
  probe.stalled+=elapsed;
- if(probe.stalled<timing.stalled)return null;
+ if(probe.stalled<(stranded?.28:timing.stalled))return null;
  if(probe.tries>=2){recover(a);ai.probe=null;ai.racePlan=null;ai.senses=null;ai.passUntil=0;return null;}
  if(!rearIsClear(a,m)){
   if(probe.stalled>3.4&&recover(a)){ai.probe=null;ai.racePlan=null;ai.senses=null;ai.passUntil=0;}
@@ -141,8 +144,8 @@ function clubControls(a,m,q,guide,plan,err,follow,precision,lineUp,blind){
  const straight=angle<(rookie?.40:.59)&&!brake&&!precision&&!b.flight&&blind<.48;
  const room=straight&&limit>b.speed-1&&exit>Math.min(b.speed+(rookie?2:0),top*(rookie?1.12:1.23));
  const reserve=finish?.06:rookie?.41:.16;
- if(now>(ai.pulseEnd??0)+.24&&room&&!drift&&a.energy>reserve&&a.miniTimer<.08&&a.turbo<.06&&b.speed<top*(rookie?1.29:1.45)){
-  ai.pulseEnd=now+Math.min(a.energy/.32-.07,rookie?.82:.76);
+ if(now>(ai.pulseEnd??0)+.24&&room&&!drift&&a.energy>=Math.max(reserve,nitroIgnition)&&a.miniTimer<.08&&a.turbo<.06&&b.speed<top*(rookie?1.29:1.45)){
+  ai.pulseEnd=now+Math.min(a.energy/.32-.07,rookie?.62:.93);
  }
  const boost=!brake&&blind<.50&&a.energy>.012&&(lineUp&&a.progress<flyway.landing||
    room&&!drift&&a.miniTimer<.09&&a.turbo<.06&&now<(ai.pulseEnd??0));

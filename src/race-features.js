@@ -12,7 +12,8 @@ function rideFlyway(a,n){
  if(n.line!==MAIN_LINE||Math.abs(n.side-n.w*f.lane)>f.half+.12||n.s<f.start-1||n.s>f.end+.5){b.highLane=0;return;}
  const speed=b.vx*n.fx+b.vz*n.fz;
  if(b.highLane===1&&n.s>f.lip&&n.s<f.landing&&speed>2){
-  const lift=a.boosting?Math.min(9.25,speed*.18+2):speed*.122+.3;
+  const up=a.r.revision>=8?clamp((speed-44)*.24,0,1.7):0;
+  const lift=a.boosting?Math.min(9.85,speed*.18+2.6)+up:speed*.122+.3;
   b.flight=true;b.vy=speed*n.grade+lift;b.pitchRate+=.16;b.highLane=0;
  }
  const profile=flywayProfile(n.s);if(!profile)return;
@@ -24,11 +25,11 @@ function rideFlyway(a,n){
  if(!b.flight||b.y<=level+.44)b.highLane=entry?1:2;
 }
 const caveRuns=ROUTES.map(r=>r.caves);
-function caveContact(a,n){
+function caveContact(a,n,r=a.r){
  const b=a.b;
  if(n.line!==MAIN_LINE||Math.abs(n.side)<.64*n.w&&(!b.flight||b.y<n.h+4))return;
- const cave=a.r.caves.find(([start,end])=>n.s>start&&n.s<end);if(!cave)return;
- const [start,end]=cave,rows=tunnelRows(a.r,start,end),u=(n.s-start)/(end-start)*(rows.length-1);
+ const cave=(r.caves||r.tunnels).find(([start,end])=>n.s>start&&n.s<end);if(!cave)return;
+ const [start,end]=cave,rows=tunnelRows(r,start,end),u=(n.s-start)/(end-start)*(rows.length-1);
  const i=Math.min(rows.length-2,Math.floor(u)),mix=u-i,at=(j,key)=>lerp(rows[i][j][key],rows[i+1][j][key],mix);
  const [low,high]=chassisBounds(a);if(low>at(4,'y')+.35||high<n.h-1)return;
  const sign=Math.sign(n.side),angle=b.yaw-n.yaw;
@@ -41,9 +42,10 @@ function caveContact(a,n){
    const depth=sign*(n.side-wall)+width;
    if(depth<=0||depth>width+.6)break;
    const nx=n.fz*sign,nz=-n.fx*sign,x=b.x-nx*width,z=b.z-nz*width;
-   const hit=solveContact(b,null,{x,z,nx,nz},1/a.model.mass,0,yawInverse(a.model),0,.14,contactFriction(b));
-   b.x+=nx*depth;b.z+=nz*depth;
-   if(hit.normal){const dv=hit.normal/a.model.mass;rollImpact(a,x,probe,z,nx*dv,0,nz*dv);contactFeedback(a,x,z,nx,nz,dv);}
+   const hit=roadImpact(a,{x,z,nx,nz,y:probe},'house');
+   b.x+=nx*depth;b.z+=nz*depth;n.side-=sign*depth;n.dist=Math.abs(n.side);
+   b.speed=Math.hypot(b.vx,b.vz);
+   if(hit.normal&&!hit.scrape){const dv=hit.normal/a.model.mass;rollImpact(a,x,probe,z,nx*dv,0,nz*dv);contactFeedback(a,x,z,nx,nz,dv,probe);}
    break;
   }
  }
@@ -80,8 +82,13 @@ function updateFields(m,dt=STEP){
    if(a.slot<32)f.struck|=1<<a.slot;
    else{const words=f.hitsAbove32??=[];words[(a.slot>>5)-1]|=1<<(a.slot&31);}
    if(a.shield>0)shieldImpact(a,f.x,f.z,true);
-   else if(trap){b.vx*=.76;b.vz*=.76;b.speed=Math.hypot(b.vx,b.vz);a.dragUntil=Math.max(a.dragUntil,a.seaTime+1.24);contactFeedback(a,b.x,b.z,Math.cos(b.yaw),Math.sin(b.yaw),4.8);}
+   else if(trap){
+    const drag=1.24;b.vx*=.76;b.vz*=.76;b.speed=Math.hypot(b.vx,b.vz);
+    a.dragUntil=Math.max(a.dragUntil,a.seaTime+drag);itemEffect(m,a,f.kind,drag);
+    contactFeedback(a,b.x,b.z,Math.cos(b.yaw),Math.sin(b.yaw),4.8);
+   }
    else{const strength=(10.4-.20*dist)/Math.sqrt(a.model.mass),nx=dist>.01?dx/dist:Math.cos(b.yaw),nz=dist>.01?dz/dist:Math.sin(b.yaw);
+    itemEffect(m,a,f.kind,.39);
     b.vx=b.vx*.86+nx*strength;b.vz=b.vz*.86+nz*strength;b.speed=Math.hypot(b.vx,b.vz);b.omega+=clamp(nx*Math.cos(b.yaw)+nz*Math.sin(b.yaw),-1,1)*.44;contactFeedback(a,b.x,b.z,nx,nz,strength);}
    if(trap){m.fields.splice(i,1);break;}
   }
@@ -95,11 +102,13 @@ function bumperRebound(m,attacker,target,nx,nz,x,z,closing){
  return .43;
 }
 function forkStrategy(b){
+ if(b.option)return b.option==='outside'?'express':b.option==='ridge'?'supply':'cut';
  if(b.lift||b.id==='terrace'&&b.via)return 'express';
  if(b.length<b.end-b.start)return 'cut';
  return b.id==='terrace'?'supply':'express';
 }
 function forkBenefit(b){
+ if(b.option)return {outside:'外线加速',ridge:'高线补能',flow:'水流助推',street:'街巷窄道',inside:'内线连弯'}[b.option];
  const role=forkStrategy(b);
  return role==='cut'?'抄近 '+Math.round(b.end-b.start-b.length)+' m':role==='express'?'连续加速':'氮气补给';
 }

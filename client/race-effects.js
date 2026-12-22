@@ -98,6 +98,60 @@ function boostInk(ctx,view,b,g,t){
  }
  ctx.restore();
 }
+// Preview the first coherent turn, including the exit to the main road.
+// Keep route advice glanceable at speed. Distances are in game metres.
+function bendPreview(g,b){
+ if(!g.local||b.reverse||b.speed<6||g.offTime>0||g.meet?.rule.freeRoam&&!g.meet.practice||g.done)return null;
+ const ahead=d=>lookAhead(g.r,g.progress,d,g.line),reach=clamp(b.speed*2.75,52,123),fork=nextFork(g);
+ if(fork){
+  const d=trackDelta(fork.start,g.progress,g.r);
+  if(d<reach)return {kind:'fork',side:forkDirection(g.r,fork),d};
+ }
+ for(const f of g.r.flights){
+  const d=f.start-g.progress;
+  if(d>0&&d<125)return {kind:'jump',d};
+  if(d<=0&&g.progress<f.end+57&&b.jump&&!b.missedDeck)return {kind:'land'};
+ }
+ if(g.line===MAIN_LINE)for(const [i,c] of g.r.corners.entries()){
+  const d=c.start-g.progress;
+  if(d< -8||d>reach||Math.abs(c.angle)<1.21||c.radius>62)continue;
+  const next=g.r.corners[i+1],hairpin=next&&next.angle*c.angle>0&&next.start-c.end<18;
+  return {kind:hairpin?'hairpin':'square',side:Math.sign(c.angle),d,tight:c.radius<=30||hairpin};
+ }
+ let prev=ahead(0),angle=0;
+ for(let d=6;d<reach;d+=6){
+  const q=ahead(d),delta=wrap(q.yaw-prev.yaw);
+  if(angle*delta<0&&Math.abs(delta)>.012)angle=0;
+  angle+=delta;
+  if(Math.abs(angle)>.34)return {kind:'bend',side:Math.sign(angle),tight:Math.abs(angle+wrap(ahead(d+26).yaw-q.yaw))>.81};
+  prev=q;
+ }
+ return null;
+}
+const turnGlyphs={
+ bend:'<path d="M-7 10Q-7-6 8-6M3-11 9-6 4 0"/>',
+ square:'<path d="M-8 10V-5H9M3-11 9-5 3 1"/>',
+ hairpin:'<path d="M-9 10V-2a8 8 0 0 1 16 0V8M1 2 7 9 13 2"/>',
+ fork:'<path d="M-6 10V-10M-11-5-6-10-1-5"/><path stroke="#e2baff" d="M-6 6 10-7H3M10-7V0"/>',
+ jump:'<path d="M-13 9V-9M-18-4-13-10-8-4"/><path stroke="none" fill="#ffc47c" d="M-4 10 8 2V10Z"/><path stroke="#ffc47c" d="M-3 3Q7-9 18-7M12-12 18-7 12-2"/>',
+ land:'<path stroke="#ffc47c" d="M-10 9 0 1 10 9M-10-1 0-9 10-1"/>'
+};
+function paintBend(bend){
+ const el=h.turnCue;
+ if(!bend){if(!el.hidden)el.hidden=true;return;}
+ const {kind,side,tight,d}=bend,svg=el.firstElementChild,metres=el.lastElementChild;
+ if(el.hidden)el.hidden=false;
+ const style=kind+(side<0?'-':'+')+(tight?'!':'');
+ if(el.dataset.cue!==style){
+  el.dataset.cue=style;svg.innerHTML=turnGlyphs[kind];
+  svg.style.transform=side<0?'scaleX(-1)':'';
+  svg.style.color=tight?'#ffac73':'#8fffe2';
+  svg.style.width=kind==='jump'?'1.95em':'1.55em';
+  svg.setAttribute('viewBox',kind==='jump'?'-21 -14 42 28':'-16 -14 32 28');
+ }
+ const text=d>3?Math.ceil(d)+' m':'';
+ if(metres.textContent!==text)metres.textContent=text;
+}
 function drawInk(v,b,g,t,active,raceHud=true){
  const inkCanvas=h.ink,flash=active?sat(g.flash/1.23):0,fog=active?sat(g.fog/.88):0;
  const near=active?edgeApproach(g,b):0,warn=active&&(g.offTime>0||near>.08);
@@ -105,6 +159,8 @@ function drawInk(v,b,g,t,active,raceHud=true){
  const rushing=active&&b.jet>.045&&g.seaTime-g.boostAt>=0;
  const incoming=active&&g.meet?.fields.find(f=>f.target===g.slot&&attackInFlight(f,g.meet.time));
  const glints=active&&((b.surface==='ice'&&g.grit.length>0||b.land<.35&&g.spray.length>0)&&b.speed>9||g.hitSpot&&t-g.hitSpot.t<.32);
+ const bend=active&&raceHud&&options.guide&&!g.excursion&&!g.meet?.spectating&&h.lapBanner.hidden&&bendPreview(g,b);
+ paintBend(bend);
  if(flash<.003&&fog<.003&&!warn&&!pickup&&!rushing&&!glints&&!incoming){inkCanvas.hidden=true;return;}
  inkCanvas.hidden=false;const ctx=inkCanvas.getContext('2d');if(!ctx)return;
  const w=v.w,height=v.h,dpr=Math.min(window.devicePixelRatio||1,2,2560/w,1600/height),W=Math.max(1,Math.round(w*dpr)),H=Math.max(1,Math.round(height*dpr));

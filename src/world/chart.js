@@ -21,7 +21,7 @@ function makeChart(r){
   (rock?world.rocks:world.islands).push(site);return site;
  }
  world.rails=buildGuardrails(r,solid);
- if(r.district){townFurniture(r,world,solid);return indexFurniture(r,world);}
+ if(r.district){townFurniture(r,world,solid);return indexFurniture(r,world,solid);}
  if(r.landOnly){
   world.trees=[];world.cameraSolids=[];
   if(r.id===8){
@@ -36,13 +36,25 @@ function makeChart(r){
    for(const [s,sign] of [[445,-1],[496,1],[552,1]]){
     const d=sign*(r.at(s).w+8.5);obstacle('timber',[quarryPoint(r,s-5.2,d-1.8),quarryPoint(r,s+5.2,d-1.8),quarryPoint(r,s+5.2,d+1.8),quarryPoint(r,s-5.2,d+1.8)],2.0);}
   }
-  for(let i=0;i<Math.ceil(r.length/9);i++){
+  const treeSpacing=pinePartner(r)?6.7:9;
+  for(let i=0;i<Math.ceil(r.length/treeSpacing);i++){
    const q=r.at(r.length*rand()),side=(i%2?1:-1)*(q.w+8+rand()*76),x=q.x-q.fz*side,z=q.z+q.fx*side,n=r.nearestCorridor(x,z);
    if(n.dist<n.w+6)continue;
-   const height=4.5+rand()*8.2,base=terrainHeight(r,x,z);world.trees.push({x,z,base,height});
+   if(pinePartner(r)){
+    if(z< -1030&&z> -1200&&x>790&&x<1055)continue;
+    if(r.summit&&(r.tunnels.some(([a,b])=>n.s>a-13&&n.s<b+13&&n.dist<n.w+38)||cutSide(r,n.s)*n.side>0&&n.dist<n.w+24))continue;
+    if(r.id===8&&z< -1092||r.summit&&(z> -1092||summitRavine(x,z)>3))continue;
+    if(summitReserves(courses[11],x,z))continue;
+   }
+   const height=4.5+rand()*8.2,base=terrainHeight(r,x,z);
+   if(pinePartner(r)&&pineForkPlot(r,x,z))continue;
+   if(r.summit&&(base>383||Math.abs(hillsideFace(r,x+3,z)-base)>3.6||Math.abs(hillsideFace(r,x,z+3)-base)>3.6))continue;
+   if(r.id===8&&r.tour&&gorgeDepth(x,z)>.04)continue;
+   world.trees.push({x,z,base,height});
    const trunk=solid('tree',x,z,.38);trunk.base=base;world.cameraSolids.push({x,z,radius:.68,top:base+height*.81});
   }
-  return indexFurniture(r,world);
+  if(r.summit){summitSolids(r,solid,world);summitCliffs(r,solid);}
+  return indexFurniture(r,world,solid);
  }
  const heroFrame=r.at(68);
  const hero=shore(heroFrame.x+heroFrame.fz*(heroFrame.w+23),heroFrame.z-heroFrame.fx*(heroFrame.w+23),16,5,true,false);
@@ -50,14 +62,14 @@ function makeChart(r){
  for(let i=0;i<islandCount;i++){
   const q=r.at(r.length*(i+rand())/islandCount),radius=6+rand()*21,offset=(i%2?1:-1)*(q.w+radius+5+rand()*66);
   const x=q.x-q.fz*offset,z=q.z+q.fx*offset,n=r.nearestCorridor(x,z);
-  if(n.dist<n.w+radius+4||world.islands.some(s=>Math.hypot(x-s.x,z-s.z)<radius+s.radius+8))continue;
+  if(n.dist<n.w+radius+4||landUnderIsland(r,n,radius)||world.islands.some(s=>Math.hypot(x-s.x,z-s.z)<radius+s.radius+8))continue;
   shore(x,z,radius,radius*(.24+.38*rand()),false,false);
  }
  {
   // Open-water archipelago: clustered islands spread over the whole chart, not just a ribbon along the course.
   let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
   for(let s=0;s<r.length;s+=12){const q=r.at(s);minX=Math.min(minX,q.x);maxX=Math.max(maxX,q.x);minZ=Math.min(minZ,q.z);maxZ=Math.max(maxZ,q.z);}
-  const pad=210,free=(x,z,radius,gap)=>{const n=r.nearestCorridor(x,z);if(n.dist<n.w+radius+gap)return false;
+  const pad=210,free=(x,z,radius,gap)=>{const n=r.nearestCorridor(x,z);if(n.dist<n.w+radius+gap||landUnderIsland(r,n,radius))return false;
    if(r.topology.branches.some(b=>{const m=b.nearest(x,z);return m.dist<m.w+radius+gap;}))return false;
    return !world.islands.some(s=>Math.hypot(x-s.x,z-s.z)<radius+s.radius+6);};
   const clusters=Math.min(22,Math.ceil((maxX-minX+2*pad)*(maxZ-minZ+2*pad)/26000));
@@ -81,6 +93,13 @@ function makeChart(r){
    }
   }
  }
+ // Divider reefs use world metres, like the harbour walls. Reserve the
+ // widest tidal shelf plus clearance for the buoys on either passage.
+ for(const fork of r.topology.branches)for(const [x,z,radius,h] of fork.islets||[]){
+  const near=r.nearestCorridor(x,z);
+  if(near.dist<near.w+radius*1.24+3||world.islands.some(s=>Math.hypot(x-s.x,z-s.z)<radius+s.radius+3))continue;
+  shore(x,z,radius,h,false,radius<7);
+ }
  const sites=[hero,...world.islands.filter(s=>!s.hero&&s.radius>13).slice(0,r.id===1?1:3)];
  for(const [i,s] of sites.entries()){
   const near=r.nearestCorridor(s.x,s.z),dir=unit([near.x-s.x,0,near.z-s.z]),side=[-dir[2],0,dir[0]];
@@ -103,6 +122,8 @@ function makeChart(r){
  const fractions=[[.23,.61],[.135,.365,.585,.82],[.18,.425,.745]][r.id%3];
  for(let i=0;i<fractions.length;i++){
   const s=fractions[i]*r.length;
+  if(r.revision>=5&&r.at(s).h>.1)continue;
+  if(r.revision>=8&&r.at(s).w<11)continue;
   const p=r.at(s),curvature=wrap(r.at(s+12).yaw-r.at(s-12).yaw),side=(curvature>=0?1:-1)*(p.w-(r.id===1?3.6:2.2));
   const x=p.x-p.fz*side,z=p.z+p.fx*side;if(r.topology.branches.some(b=>{const n=b.nearest(x,z);return n.dist<n.w+3;}))continue;
   shore(x,z,r.id===1?2.6:2.05,r.id===2?.88:1.65,false,true);
@@ -113,6 +134,8 @@ function makeChart(r){
    const s=lerp(start,end,(i+(line===MAIN_LINE?0:.5))/count);
    if(Math.min(s,r.length-s)<4.8)continue;
    const p=r.at(s,line);
+   // Once the deck emerges, the kerb and rail replace collision buoys.
+   if(r.revision>=5&&p.kind!=='water'&&p.h>.35)continue;
    for(const sign of [-1,1]){
     const side=p.w*sign,x=p.x-p.fz*side,z=p.z+p.fx*side;
     if(r.openSide(p,side)||world.rocks.some(o=>Math.hypot(x-o.x,z-o.z)<o.radius+1))continue;
@@ -125,14 +148,49 @@ function makeChart(r){
 
  for(const s of [hero,...world.islands.filter((v,i)=>i%8===3)])world.flocks.push({x:s.x,z:s.z,h:s.h+7+rand()*7,phase:rand()*TAU});
  world.cameraSolids=[...world.islands,...world.rocks].map(s=>({x:s.x,z:s.z,radius:s.radius*.92,top:s.h+1}));
- return indexFurniture(r,world);
+ if(r.tour&&[1,4,5,7].includes(r.id))placeHeadlands(r,world,solid);
+ return indexFurniture(r,world,solid);
 }
-function indexFurniture(r,world){
+function indexFurniture(r,world,solid){
+ if(r.tour?.narrows)narrowSolids(r,solid,world);
  if(r.caves)buildGlacierGround(r,world);
+ if(pinePartner(r))world.rockCells=summitCover(r.summit?r:courses[11]).cells;
  world.apexRocks=world.rocks.map(rock=>{const q=r.nearest(rock.x,rock.z);return {s:q.s,side:q.side,radius:rock.radius};});
- world.features=makeFeatures(r);courseWhirls[r.id]=world.features.find(f=>f.kind==='vortex')||null;world.ramps=world.features.filter(f=>f.kind==='ramp');
+ world.features=makeFeatures(r);world.whirls=world.features.filter(f=>f.kind==='vortex');
+ courseWhirls[r.id]=world.whirls;world.ramps=world.features.filter(f=>f.kind==='ramp');
  const n=Math.max(3,Math.floor(r.length/90)),bins=Array.from({length:n},()=>[]);
  for(const f of world.features)bins[Math.floor(mod(f.s,r.length)*n/r.length)].push(f);
  world.featureBins=bins.map((b,i)=>[...bins[(i+n-1)%n],...b,...bins[(i+1)%n]]);
+ world.cornerRails=bendBarriers(r,world,solid);
+ world.posts=timingPosts(r,solid);
+ venueSolids(r,world,solid);
+ surveyLamps(r,world,solid);
+ furniturePlan(r,world,solid);
+ world.railCatalog=new Map([...world.rails,...world.cornerRails,...world.posts,...(world.roadProps||[])].map(o=>[o.railKey,o]));
  return world;
+}
+
+// Break the skyline along exposed stretches without closing the runoff or
+// the lower water lanes. Both the collision index and renderer use these sites.
+function placeHeadlands(r,world,solid){
+ const rand=rng(7709+r.id),port=r.id===5,sites=world.headlands=[];
+ for(const stage of r.stages){
+  let n=0;
+  for(let s=stage.start+41;s<stage.end-25;s+=port?57:34){
+   const q=r.at(s);if(q.h<6)continue;
+   const side=Math.floor(s/140)%2?1:-1;
+   for(const sign of [side,-side]){
+    if(sign!==side&&(port||rand()>.38))continue;
+    const radius=port?13:8+rand()*8,margin=q.w+radius+(port?8:10+rand()*10);
+    const x=q.x-q.fz*margin*sign,z=q.z+q.fx*margin*sign,other=r.nearestCorridor(x,z);
+    if(other.dist<other.w+radius+7||world.islands.some(o=>Math.hypot(o.x-x,o.z-z)<o.radius+radius+2)||
+      sites.some(o=>Math.hypot(o.x-x,o.z-z)<(port?radius*2.45:radius+o.radius-2)))continue;
+    const crane=port&&n++%3===0,h=q.h+(port?-.28:4+rand()*(r.id===4?14:34));
+    const top=h+(port?crane?23:8:0);
+    sites.push({x,z,h,radius,crane,sign,fx:q.fx,fz:q.fz});
+    const o=solid(port?'pier':'rock',x,z,radius);o.base=-.4;o.top=top+.4;
+    world.cameraSolids.push({x,z,radius,top});
+   }
+  }
+ }
 }

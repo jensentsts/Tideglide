@@ -1,18 +1,40 @@
 function manualGas(){return held.has('KeyW')||held.has('ArrowUp')||padGas>.42||[...touchMap.values()].includes('gas');}
-function start(next=false){
+function resetPractice(point){
+ const practice={...FORMATS.find(f=>f.freeRoam),grid:1,name:point.label};
+ meet=makeMeet(r,vehicle,practice,lastFilm);meet.practice=point;
+ g=meet.racers[0];g.reduced=reduceMotion;
+ const s=point.s;
+ g.b=freshBoat(r,s,lastFilm,MAIN_LINE,vehicle);
+ if(point.item)g.item=point.item;
+ if(point.aim!=null){
+  const q=r.at(point.aim);
+  g.b.yaw=g.b.travel=Math.atan2(q.x-g.b.x,g.b.z-q.z);
+ }
+ if(point.damaged)g.b.dent=[.78,.32,0,.54,0];
+ if(point.side){
+  const q=r.at(s);
+  g.b.x-=q.fz*point.side;g.b.z+=q.fx*point.side;g.b.y+=q.bank*point.side;
+ }
+ g.safe=g.progress=g.lapDistance=g.safeDistance=s;g.local=refreshSurface(g);
+ g.prev={...g.b};g.replay=[frame(g)];g.solo=true;
+ cs={};lastMap=-2;accum=0;itemQueued=false;driveEvents.reset(control());clearLapCue();
+}
+function start(next=false,practice=null){
  if(mode!=='menu'&&mode!=='pause'&&mode!=='result')return;
  return changeScene('grid',()=>{
   const fromRoom=mode==='menu',preGas=fromRoom&&held.has('KeyW'),preArrow=fromRoom&&held.has('ArrowUp');
   if(next){index=(index+1)%courses.length;r=courses[index];options.track=index;storeSettings(options);}
   saveExhibition();resetRoom();liveCast=null;raceFilmWriter=null;lastRank=0;rankAt=-10;h.rankChange.textContent='';h.hudname.textContent=r.name;
   clearInput();if(preGas)held.add('KeyW');if(preArrow)held.add('ArrowUp');
-  mode='countdown';countdown=gridDuration;gridWaves=startWaves(lastFilm);meet=makeMeet(r,vehicle,selectedRule(),lastFilm,options.rivals,options.homeDriver);
-  g=meet.racers[0];g.reduced=reduceMotion;setScene();if(!fromRoom)cs={};idleAtGrid();
+  mode='countdown';countdown=gridDuration;gridWaves=startWaves(lastFilm);
+  if(practice)resetPractice(practice);
+  else{meet=makeMeet(r,vehicle,selectedRule(),lastFilm,options.rivals,options.homeDriver,options.difficulty);g=meet.racers[0];}
+  meet.kit=savedBuild(vehicle);g.reduced=reduceMotion;setScene();if(!fromRoom)cs={};idleAtGrid();
   gridSignal={held:manualGas(),armed:false};accum=finishAge=finishCarry=0;lastCount='';lastMap=-2;win=null;feedback='';renderMode();focusGame();
  });
 }
 function pause(){if(live()){resumeTo=mode;mode='pause';clearInput();renderMode();sounds.update(g.b,false);focusGame();}}
-function resume(){if(mode!=='pause')return;mode=resumeTo;clearInput();sounds.arm();renderMode();focusGame();}
+function resume(){if(mode!=='pause')return;mode=resumeTo;last=performance.now();clearInput();sounds.arm();renderMode();focusGame();}
 function finish(){
  let old=null,best=false,saved=true;
  if(meet.rule.id==='ghost'&&!meet.spectating){
@@ -26,9 +48,9 @@ function finish(){
  mode='finish';finishAge=finishCarry=0;sounds.cue('finish');clearInput();renderMode();focusGame();
 }
 const controlGuides={
- keyboard:[['gas','油门 / 刹车倒车','W','S'],['turn','地面 / 空中转向','A','D'],['drift','漂移 / 松开小喷','Shift'],['boost','氮气加速','空格'],['item','使用道具','E'],['rescue','救援 · +2 秒','R'],['interact','场景互动','F'],['pause','暂停','Esc']],
- gamepad:[['gas','油门 / 刹车倒车','RT','LT'],['turn','地面 / 空中转向','左摇杆'],['drift','漂移 / 松开小喷','A'],['boost','氮气加速','B'],['item','使用道具','X'],['interact','场景互动','Y'],['pause','暂停','Start']],
- touch:[['gas','油门 / 刹车倒车','油门','刹车'],['turn','地面 / 空中转向','◀','▶'],['drift','漂移 / 松开小喷','漂移'],['boost','氮气加速','加速'],['item','使用道具','道具栏'],['pause','暂停','暂停键']]
+ keyboard:[['gas','油门 / 刹车倒车','W','S'],['turn','转向 · 空中需氮气','A','D'],['drift','漂移 / 松开小喷','Shift'],['boost','氮气加速','空格'],['item','使用道具','E'],['rescue','救援 · +2 秒','R'],['interact','场景互动','F'],['pause','暂停','Esc']],
+ gamepad:[['gas','油门 / 刹车倒车','RT','LT'],['turn','转向 · 空中需氮气','左摇杆'],['drift','漂移 / 松开小喷','A'],['boost','氮气加速','B'],['item','使用道具','X'],['interact','场景互动','Y'],['pause','暂停','Start']],
+ touch:[['gas','油门 / 刹车倒车','油门','刹车'],['turn','转向 · 空中需氮气','◀','▶'],['drift','漂移 / 松开小喷','漂移'],['boost','氮气加速','加速'],['item','使用道具','道具栏'],['pause','暂停','暂停键']]
 };
 let guideDevice='',closingSettings=false,helpPanel='help';
 function showBindings(device){
@@ -41,19 +63,76 @@ function showSensitivity(input){
  const value=Number(input.value);h.sheet.querySelector('output').textContent=value+'%';input.setAttribute('aria-valuetext',value+'%');
  input.style.setProperty('--fill',(value-80)*2.5+'%');input.closest('.steerDial').style.setProperty('--wheel',(value-100)*1.6+'deg');
 }
+let tuneTab='drive';
+const graphicPresets=['流畅','均衡','精致'];
+function graphicsSheet(){
+ const rows=Object.entries(graphicsLabels).map(([key,label])=>
+  '<div class="qualityRow">'+icon(key)+'<span>'+label+'</span><div class="qualityLevels" data-graphic="'+key+'" role="group" aria-label="'+label+'">'+
+   ['低','中','高'].map((title,i)=>'<button data-level="'+i+'" aria-label="'+label+' '+title+'">'+title+'</button>').join('')+'</div></div>').join('');
+ return '<div id="tg-picture" class="tuneBody pictureBody" hidden>'+
+  '<section class="presetBoard"><div class="presetCover">'+poster(index)+'<strong aria-live="polite"></strong></div>'+
+  '<div class="presetPicks" role="group" aria-label="画质预设">'+graphicPresets.map((name,i)=>
+   '<button data-preset="'+i+'" aria-label="'+name+' · '+['低','中','高'][i]+'画质"><i aria-hidden="true"></i>'+name+'</button>').join('')+'</div>'+
+  '<span class="softNotice" hidden>仅可调整分辨率</span></section>'+
+  '<section class="qualityOptions"><div class="tuneGroupHead"><h3>画面细节</h3><button class="resetPicture" data-reset-graphics aria-label="恢复默认画质">'+icon('returnTrack')+'恢复默认</button></div>'+
+   rows+'</section></div>';
+}
+function paintGraphics(){
+ const body=h.sheet.querySelector('.pictureBody');if(!body)return;
+ const basic=renderer.lite,values=options.graphics,level=values.resolution;
+ const preset=Object.values(values).every(v=>v===level)?level:-1;
+ body.querySelector('.presetCover strong').textContent=basic?'兼容渲染':graphicPresets[preset]||'自定义';
+ body.querySelector('.presetPicks').hidden=basic;
+ body.querySelector('.softNotice').hidden=!basic;
+ for(const button of body.querySelectorAll('[data-preset]')){
+  button.setAttribute('aria-pressed',String(+button.dataset.preset===preset));
+  button.tabIndex=+button.dataset.preset===level?0:-1;
+ }
+ for(const row of body.querySelectorAll('[data-graphic]')){
+  const key=row.dataset.graphic,locked=basic&&key!=='resolution';
+  for(const button of row.children){
+   button.disabled=locked;
+   button.setAttribute('aria-pressed',String(!locked&&+button.dataset.level===values[key]));
+   button.tabIndex=+button.dataset.level===values[key]?0:-1;
+  }
+ }
+}
+function selectGraphics(button){
+ const data=button.dataset,group=button.closest('[data-graphic]'),key=group?.dataset.graphic;
+ if(data.resetGraphics!==undefined){
+  if(renderer.lite)options.graphics.resolution=1;
+  else options.graphics=graphicsProfile();
+ }else if(data.preset!==undefined&&!renderer.lite)options.graphics=graphicsProfile(null,+data.preset);
+ else if(key&&(!renderer.lite||key==='resolution'))options.graphics[key]=+data.level;
+ else return;
+ paintGraphics();storeSettings(options);
+}
+function switchTuneTab(tab){
+ tuneTab=tab;
+ for(const button of h.sheet.querySelectorAll('[data-tune-tab]')){
+  const active=button.dataset.tuneTab===tab;
+  button.setAttribute('aria-pressed',String(active));
+  button.tabIndex=active?0:-1;
+  h.sheet.querySelector('#'+button.getAttribute('aria-controls')).hidden=!active;
+ }
+ if(tab==='picture'){ensureRenderer();paintGraphics();}
+}
 function settingsSheet(){
  const devices=[['keyboard','键盘','keyboard'],['gamepad','手柄','gamepad'],['touch','触屏','touchpad']];
- const switches=[['auto','自动油门','car'],['ghost','个人最佳幽灵车','ghost'],['sound','游戏声音','sound'],['music','背景音乐','music']];
+ const switches=[['auto','自动油门','car'],['rumble','手柄震动','gamepad'],['ghost','个人最佳幽灵车','ghost'],['sound','游戏声音','sound'],['music','背景音乐','music'],['guide','路线引导与弯道预告','track']];
  const dial='<svg class="dialArt" viewBox="0 0 76 49" fill="none" aria-hidden="true"><path d="M11 32a27 27 0 0 1 54 0" stroke="#71988c" stroke-width="2" stroke-dasharray="2 4"/><g class="wheelMove" stroke="currentColor" stroke-width="2.5"><circle cx="38" cy="32" r="15"/><circle cx="38" cy="32" r="4"/><path d="m24 27 10 4m18-4-10 4m-4 5v10"/><path d="M38 16v4" stroke="#ffad71" stroke-width="4"/></g></svg>';
- h.sheet.innerHTML='<header class="tuneHead">'+icon('tune')+'<h2>设置</h2><button class="closeRoom" data-do="back" aria-label="返回" title="返回">'+icon('close')+'</button></header>'+
-  '<div class="tuneBody"><section aria-labelledby="tg-drive-title"><div class="tuneGroupHead"><h3 id="tg-drive-title">驾驶调校</h3></div>'+
+ h.sheet.innerHTML='<header class="tuneHead">'+icon('tune')+'<h2>设置</h2>'+
+  '<div class="tuneTabs" role="group" aria-label="设置类别"><button data-tune-tab="drive" aria-controls="tg-drive">'+icon('wheel')+'驾驶</button><button data-tune-tab="picture" aria-controls="tg-picture">'+icon('photo')+'画面</button></div>'+
+  '<button class="closeRoom" data-do="back" aria-label="返回" title="返回">'+icon('close')+'</button></header>'+
+  '<div id="tg-drive" class="tuneBody"><section aria-labelledby="tg-drive-title"><div class="tuneGroupHead"><h3 id="tg-drive-title">驾驶调校</h3></div>'+
   '<label class="steerDial" for="tg-steer"><span class="dialLine"><span id="tg-steer-label">转向力度</span><output for="tg-steer"></output></span>'+dial+'<input id="tg-steer" class="sensitivityRange" type="range" data-setting="sensitivity" aria-labelledby="tg-steer-label" min="80" max="120" step="5"></label>'+
   switches.map(([key,label,shape])=>'<label class="tuneSwitch">'+icon(shape)+'<span>'+label+'</span><input role="switch" data-setting="'+key+'" type="checkbox"><i class="switchRail" aria-hidden="true"></i></label>').join('')+'</section>'+
-  '<section aria-labelledby="tg-controls-title"><div class="tuneGroupHead"><h3 id="tg-controls-title">操控</h3><div class="deviceSelect" role="group" aria-label="输入设备">'+devices.map(([key,label,shape])=>'<button data-device="'+key+'" aria-controls="tg-bindings">'+icon(shape)+label+'</button>').join('')+'</div></div><ul id="tg-bindings" class="bindings"></ul></section></div>';
+  '<section aria-labelledby="tg-controls-title"><div class="tuneGroupHead"><h3 id="tg-controls-title">操控</h3><div class="deviceSelect" role="group" aria-label="输入设备">'+devices.map(([key,label,shape])=>'<button data-device="'+key+'" aria-controls="tg-bindings">'+icon(shape)+label+'</button>').join('')+'</div></div><ul id="tg-bindings" class="bindings"></ul></section></div>'+graphicsSheet();
  for(const el of h.sheet.querySelectorAll('[data-setting]')){
   const k=el.dataset.setting;if(k==='sensitivity'){el.value=Math.round(options[k]*100);showSensitivity(el);}else el.checked=options[k];
  }
  showBindings(guideDevice||(padOld?'gamepad':touch?'touch':'keyboard'));
+ switchTuneTab(tuneTab);
 }
 function showControls(panel='help'){
  if(sceneChange||mode!=='menu'&&mode!=='pause')return;
@@ -65,6 +144,7 @@ function showControls(panel='help'){
 async function dismissControls(){
  if(mode!=='help'||closingSettings)return;closingSettings=true;
  if(!reduceMotion&&!document.hidden)await tween(h.sheet,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(6px)'}],95);
+ if(helpPanel==='help')applyGraphics();
  mode=helpFrom;closingSettings=false;renderMode();
  const opener=(mode==='menu'?h.mast:h.sheet).querySelector('[data-do='+helpPanel+']');if(opener)opener.focus({preventScroll:true});else focusGame();
 }
@@ -155,7 +235,7 @@ function renderMode(musicRestart=false){
  }else if(mode==='help'){
   if(jukeboxOpen())jukeboxSheet();else settingsSheet();
  }else if(mode==='pause'){
-  h.sheet.innerHTML='<div class="label">'+r.name+' / '+FORMATS[format].name+'</div><h2>已暂停</h2><div class="actions">'+btn('resume','继续比赛',true)+btn('restart','重新发车')+btn('jukebox','点歌')+btn('help','设置')+btn('menu',meet.rule.freeRoam?'结束表演':'返回房间')+'</div>';
+  h.sheet.innerHTML='<div class="label">'+r.name+' / '+meet.rule.name+'</div><h2>已暂停</h2><div class="actions">'+btn('resume','继续比赛',true)+btn('restart',meet.practice?'重练本段':'重新发车')+btn('jukebox','点歌')+btn('help','设置')+btn('menu',meet.rule.freeRoam&&!meet.practice?'结束表演':'返回房间')+'</div>';
  }else if(mode==='result'){
   h.sheet.innerHTML=resultSheet(btn);soundResults();
  }

@@ -14,9 +14,11 @@
   }
   const packaged=local('local-catalog');
   // A running service can still have the previous catalog while a new client is loading.
-  const compatible=!!packaged.room&&!!data?.room&&data.room.maxPlayers===packaged.room.maxPlayers&&data.room.gridColumns===packaged.room.gridColumns&&packaged.formats.every((f,i)=>data.formats?.[i]?.id===f.id)&&data?.vehicles?.length===packaged.vehicles.length&&packaged.vehicles.every((v,i)=>data.vehicles[i]?.halfWidth===v.halfWidth&&data.vehicles[i]?.nose===v.nose)&&data.drivers&&packaged.drivers.every(p=>data.drivers.some(d=>d.id===p.id&&d.level===p.level));
+  const compatible=!!packaged.room&&!!data?.room&&data.room.maxPlayers===packaged.room.maxPlayers&&data.room.gridColumns===packaged.room.gridColumns&&packaged.formats.every((f,i)=>data.formats?.[i]?.id===f.id)&&data?.vehicles?.length===packaged.vehicles.length&&packaged.vehicles.every((v,i)=>data.vehicles[i]?.key===v.key&&data.vehicles[i]?.platform===v.platform&&data.vehicles[i]?.halfWidth===v.halfWidth&&data.vehicles[i]?.nose===v.nose)&&data.drivers&&packaged.drivers.every(p=>data.drivers.some(d=>d.id===p.id&&d.level===p.level));
   window.tideService=!!compatible;
-  window.TideData=compatible?{...data,formats:packaged.formats}:packaged;
+  const aligned=data?.courses?.length===packaged.courses.length&&
+    packaged.courses.every((r,i)=>data.courses[i]?.revision===r.revision);
+  window.TideData=compatible?{...data,formats:packaged.formats,courses:aligned?data.courses:packaged.courses}:packaged;
   const files = local('game-files');
   const sources = new Set(files.map(src => new URL(src, document.baseURI).href));
   let failure;

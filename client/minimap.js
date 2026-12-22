@@ -32,14 +32,20 @@ function drawMap(canvas,r,b,meet=null,focusSlot=0){
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
  const ctx=canvas.getContext('2d');if(!ctx)return;
  let base=minimapBackings.get(canvas);
- if(!base||base.r!==r||base.w!==w||base.h!==h||base.dp!==dp){
+ const partner=typeof pinePartner==='function'&&pinePartner(r),wide=!!(partner&&meet?.racers[focusSlot]?.excursion);
+ if(!base||base.r!==r||base.w!==w||base.h!==h||base.dp!==dp||base.wide!==wide){
   const layer=typeof OffscreenCanvas==='function'?new OffscreenCanvas(w,h):document.createElement('canvas');layer.width=w;layer.height=h;
-  const ink=layer.getContext('2d'),pt=mapProjection(r,W,H,clamp(H*.11,13,18));ink.setTransform(dp,0,0,dp,0,0);ink.lineJoin='round';ink.lineCap='round';
+  const frame=wide?{bounds:r.bounds.map((x,i)=>(i<2?Math.min:Math.max)(x,partner.bounds[i]))}:r;
+  const ink=layer.getContext('2d'),pt=mapProjection(frame,W,H,clamp(H*.11,13,18));ink.setTransform(dp,0,0,dp,0,0);ink.lineJoin='round';ink.lineCap='round';
   const stroke=(points,color,width,dashes=[])=>{ink.beginPath();points.forEach((q,i)=>i?ink.lineTo(...pt(q)):ink.moveTo(...pt(q)));ink.strokeStyle=color;ink.lineWidth=width;ink.setLineDash(dashes);ink.stroke();};
   const traces=routeTraces(r);
+  if(wide){
+   for(const path of routeTraces(partner))stroke(path.points,'#c1ded9',2.3);
+   stroke(pineLane().points,'#ffe3a6',2.6,[2,3]);
+  }
   for(const {edge,points} of traces){stroke(points,'#09232b',edge.line===MAIN_LINE?6.5:4.5);}
   const tint=edge=>edge.surface==='water'?'#99eadb':'#ffb27e';
-  for(const {edge,points} of traces){const main=edge.line===MAIN_LINE;stroke(points,tint(edge),main?3.7:2.5,main?[]:[3.5,3]);}
+  for(const {edge,points} of traces){const main=edge.line===MAIN_LINE;stroke(points,main?tint(edge):'#e3beff',main?3.7:2.7,main?[]:[3,2.6]);}
   for(const {upper:u} of r.topology.crossings){
    const pts=[r.at(u.s-13,u.line),u,r.at(u.s+13,u.line)];
    stroke(pts,'#122e37',7.1);stroke(pts,pts[1].kind==='water'?'#99eadb':'#ffb27e',3.7);
@@ -47,12 +53,26 @@ function drawMap(canvas,r,b,meet=null,focusSlot=0){
   const [x,y]=pt(r.at(0));
   ink.setLineDash([]);ink.fillStyle='#122b36';ink.fillRect(x-1.8,y-11,11,7.2);ink.fillRect(x-1.8,y-9,2,9);
   for(let j=0;j<2;j++)for(let i=0;i<3;i++)if((i+j)%2===0){ink.fillStyle='#fff5d7';ink.fillRect(x+i*2.65,y-10+j*2.5,2.65,2.5);}
-  base={r,w,h,dp,layer,pt,previous:new Map()};minimapBackings.set(canvas,base);
+  base={r,w,h,dp,layer,pt,wide,previous:new Map()};minimapBackings.set(canvas,base);
  }
  if(base.meet!==meet||base.focus!==focusSlot||meet&&Math.abs(meet.time-(base.time??0))>1){base.previous.clear();base.meet=meet;base.focus=focusSlot;}
  base.time=meet?.time;
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);ctx.drawImage(base.layer,0,0);ctx.setTransform(dp,0,0,dp,0,0);
  const pt=base.pt,focus=b?pt(b):null,order=meet?standings(meet):[];
+ const bay=meet&&repairBay(r);
+ if(bay){
+  const [x,y]=pt(bay);
+  ctx.fillStyle='#143338';ctx.beginPath();ctx.arc(x,y,5.6,0,TAU);ctx.fill();
+  ctx.fillStyle='#a6ffd5';ctx.fillRect(x-3.7,y-1,7.4,2);ctx.fillRect(x-1,y-3.7,2,7.4);
+ }
+ if(meet&&!meet.rule.freeRoam){
+  const a=meet.racers[focusSlot],next=nextTiming(r,a.outsideRun?.s??a.progress);
+  for(const q of timingLines(r)){
+   const [x,y]=pt(q),size=q===next?4:2.25;
+   ctx.beginPath();ctx.moveTo(x,y-size);ctx.lineTo(x+size,y);ctx.lineTo(x,y+size);ctx.lineTo(x-size,y);ctx.closePath();
+   ctx.fillStyle=q===next?'#9dffdc':'#53817b';ctx.fill();ctx.strokeStyle='#16343c';ctx.lineWidth=1.25;ctx.stroke();
+  }
+ }
  const points=order.flatMap((a,i)=>a.slot===focusSlot||!visibleRacer(a)?[]:[{at:pt(a.b),rank:i+1,slot:a.slot}]);
  let badges=points;
  if(points.length>10){

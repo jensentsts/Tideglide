@@ -1,8 +1,8 @@
 [
-  {"name":"潮隼","type":"水翼四驱","paint":16283460,"water":32,"land":35,"power":1,"steer":1,"grip":1,"mass":1,"width":1,"length":1,"nose":3.35,"halfWidth":1.56},
-  {"name":"砂狐","type":"拉力越野","paint":15971917,"water":29.5,"land":39,"power":1.1,"steer":1.14,"grip":1.13,"mass":0.94,"width":0.96,"length":0.85,"nose":2.59,"halfWidth":1.42},
-  {"name":"蝠鲼","type":"双体水翼","paint":3787178,"water":36,"land":31,"power":0.99,"steer":0.98,"grip":1.06,"mass":1.12,"width":1.22,"length":1.04,"nose":3.328,"halfWidth":2.11},
-  {"name":"磐甲","type":"六轮重装","paint":10270617,"water":30,"land":35,"power":1.08,"steer":0.9,"grip":1.22,"mass":1.68,"width":1.12,"length":1.09,"nose":3.322,"halfWidth":1.604},
-  {"name":"飞梭","type":"三轮喷射","paint":15033752,"water":35,"land":38,"power":1.12,"steer":0.96,"grip":0.85,"mass":0.81,"width":0.82,"length":1.1,"nose":3.52,"halfWidth":1.28},
-  {"name":"夜隼","type":"宽体原型","paint":7448811,"water":33,"land":37,"power":1.03,"steer":1.06,"grip":0.98,"mass":1.04,"width":1.07,"length":0.97,"nose":2.956,"halfWidth":1.67}
+  {"key":"kestrel","platform":"hydro","number":"08","name":"潮隼","type":"水翼四驱","paint":16535590,"water":32,"land":35,"power":1,"steer":1,"grip":1,"mass":1,"width":1,"length":1,"nose":3.35,"halfWidth":1.56,"accent":16773318},
+  {"key":"fennec","platform":"rally","number":"27","name":"砂狐","type":"拉力越野","paint":16757521,"water":29.5,"land":39,"power":1.1,"steer":1.14,"grip":1.13,"mass":0.94,"width":0.96,"length":0.85,"nose":2.59,"halfWidth":1.42,"accent":15990004},
+  {"key":"manta","platform":"cat","number":"03","name":"蝠鲼","type":"双体水翼","paint":637348,"water":36,"land":31,"power":0.99,"steer":0.98,"grip":1.06,"mass":1.12,"width":1.22,"length":1.04,"nose":3.328,"halfWidth":2.11,"accent":13958211},
+  {"key":"bastion","platform":"raid","number":"46","name":"磐甲","type":"六轮重装","paint":11847863,"water":30,"land":35,"power":1.08,"steer":0.9,"grip":1.22,"mass":1.68,"width":1.12,"length":1.09,"nose":3.322,"halfWidth":1.604,"accent":16737837},
+  {"key":"needle","platform":"dart","number":"17","name":"飞梭","type":"三轮喷射","paint":16399497,"water":35,"land":38,"power":1.12,"steer":0.96,"grip":0.85,"mass":0.81,"width":0.82,"length":1.1,"nose":3.52,"halfWidth":1.28,"accent":6291454},
+  {"key":"merlin","platform":"gt","number":"62","name":"夜隼","type":"宽体原型","paint":4749039,"water":33,"land":37,"power":1.03,"steer":1.06,"grip":0.98,"mass":1.04,"width":1.07,"length":0.97,"nose":2.956,"halfWidth":1.67,"accent":16757542}
 ]

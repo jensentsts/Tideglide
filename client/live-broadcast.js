@@ -28,7 +28,8 @@ function cycleLivePilot(direction){
 }
 castSelect.addEventListener('change',()=>selectLivePilot(Number(castSelect.value)));
 function renderLiveCast(stamp,delta,W,H,alpha){
- const w=liveCast,race=w.race;w.time=race.time;
+ const w=liveCast,race=w.race;
+ w.time=Math.max(0,race.time-(1-alpha)*STEP);
  let order;
  if((w.autoPilot&&w.time>=w.nextPick)||race.racers[w.focus].done){
   order=standings(race);
@@ -36,15 +37,19 @@ function renderLiveCast(stamp,delta,W,H,alpha){
   if(w.autoPilot)directRace(w,order);
  }
  const a=race.racers[w.focus];a.reduced=reduceMotion;
- if(w.penalty!==a.penalty){w.penalty=a.penalty;w.cs={};w.segment=null;}
- const cam=directorFilmCamera(w,a,W,H,delta),pose=competitorPose(a,alpha);
+ if(w.penalty!==a.penalty||w.relocations!==a.relocations){
+  w.penalty=a.penalty;w.relocations=a.relocations;w.cs={};w.segment=null;
+ }
+ const worldTime=w.epoch+w.time,pose=focusPose(a,alpha);
+ const cam=directorFilmCamera(w,a,W,H,delta,pose,worldTime);
  w.lastCam=cam;cam.hideFocus=!visibleRacer(a);
  race.spectatorEye={x:cam.eye[0],z:cam.eye[2]};
- const worldTime=w.epoch+race.time-(1-alpha)*STEP;lastFilm=worldTime;
+ lastFilm=worldTime;
  renderer.draw(cam,PALETTES[race.r.id],race.r,a,pose,null,worldTime,false);
  h.ink.hidden=true;
  if(!filmScreen.hidden&&stamp-w.uiAt>=1000/30-.5){
-  w.uiAt=stamp;order??=standings(race);updateFilmStandings(w,order);filmTelemetry(w,a,cam,order,stamp);
+  w.uiAt=stamp;order??=standings(race);w.order=order;
+  updateFilmStandings(w,order);filmTelemetry(w,a,cam,order,stamp);
   for(const driver of race.racers){
    const option=castSelect.options[driver.slot+1];
    if(option.disabled!==driver.done)option.disabled=driver.done;
@@ -56,5 +61,8 @@ function renderLiveCast(stamp,delta,W,H,alpha){
   const progress=rule.freeRoam||rule.laps||rule.id==='endurance'?lapReadout(rule,a.laps):rule.id==='drift'?a.driftPoints+' 分':'';
   const label=progress?clockLabel+'　'+progress:clockLabel;if(castClock.textContent!==label)castClock.textContent=label;
  }
+ // Attach nameplates on every presented frame. Scoreboard layout and
+ // sorting still run at the lower telemetry rate.
+ if(!filmScreen.hidden)drawDriverTags(w,cam,w.order,stamp,alpha);
  sounds.update(pose,mode==='race'&&!sceneChange);
 }

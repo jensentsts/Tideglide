@@ -55,6 +55,7 @@ html[data-tide] #tideglide{height:100vh;height:100dvh;min-height:250px}
 #tideglide .mapZoom .atlasHead{padding:8px clamp(12px,2.8cqw,54px);min-height:clamp(52px,8.2cqh,86px);gap:12px;background:#f4efdc;border-bottom:1px solid #aab9a6;color:#203e40}
 #tideglide .atlasHeading{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;min-width:0;margin-right:auto}#tideglide .atlasHeading h2{font:italic 950 clamp(21px,3.4cqw,50px)/1.12 "Microsoft YaHei UI",system-ui,sans-serif;letter-spacing:.015em}#tideglide .atlasHeading span{color:#55736b;font-size:clamp(10px,.9cqw,14px);font-weight:750}
 #tideglide .mapZoom .closeRoom{border-radius:50%;clip-path:none;width:33px;height:33px;border:1px solid #a7b4a4;background:transparent;color:#254342}#tideglide .legend{display:flex;gap:10px;align-items:center}#tideglide .legend span{display:inline-flex;align-items:center;gap:4px;font-size:clamp(10px,.9cqw,14px);font-weight:650;white-space:nowrap}#tideglide .legend i{width:15px;border-top:3px solid var(--key);border-radius:1px}#tideglide .legend .forkKey{border-top-style:dashed}
+#tideglide .legend .apexKey{width:8px;height:8px;border:1px solid #604529;background:var(--key);transform:rotate(45deg);margin:0 3px}
 #tideglide .mapPlot{position:relative;isolation:isolate;min-height:0;overflow:hidden;touch-action:none;cursor:grab;background-color:#e0e6d4;background-color:color-mix(in srgb,var(--atlas-sea,#47877d) 17%,#f3efdc);background-image:radial-gradient(#375a4a15 .7px,transparent .9px);background-size:5px 5px}#tideglide .mapPlot:active{cursor:grabbing}
 #tideglide .atlasPrint{position:absolute;inset:0 auto 0 0;width:24%;clip-path:polygon(0 0,100% 0,75% 100%,0 100%);pointer-events:none}#tideglide .atlasPrint:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 55%,#edd8ad66)}
 #tideglide .mapArt{position:absolute;inset:clamp(6px,1.9cqh,26px) 5% clamp(10px,2.5cqh,34px) 21%;transform-origin:center}
@@ -70,3 +71,83 @@ html[data-tide] #tideglide{height:100vh;height:100dvh;min-height:250px}
 @container (max-width:760px){#tideglide .mapZoom .atlasFoot{grid-template-columns:minmax(0,1fr);gap:5px}#tideglide .profilePanel{display:grid;grid-template-columns:minmax(105px,.78fr) 1fr;align-items:center;gap:10px}#tideglide .profilePanel>div:first-child{justify-content:flex-start;gap:2px 7px}#tideglide .mapZoom .mapProfile svg{height:24px}#tideglide .atlasPrint{width:15%;opacity:.73}#tideglide .mapArt{left:6%;right:3%}#tideglide .sectionList button{flex-basis:73px}#tideglide .atlasHeading span{display:none}}
 @container (max-height:420px){#tideglide .mapZoom .atlasHead{min-height:35px;padding-block:2px}#tideglide .mapZoom .atlasFoot{padding-block:3px;gap:3px}#tideglide .mapZoom .sectionList svg{height:16px}#tideglide .mapZoom .sectionList button{padding-block:2px}#tideglide .mapZoom .mapProfile svg{height:16px}}
 
+
+#tideglide .trySection{border:0;color:#fffae5;background:#176457;font-weight:800;font-size:clamp(12px,1.3cqw,17px);padding:8px 14px;white-space:nowrap;border-radius:3px 9px 3px 3px}
+#tideglide .trySection:hover{background:#0a493e}
+@container(max-width:620px){#tideglide .atlasHead .legend{display:none}#tideglide .trySection{padding:7px 9px}}
+/* Fixed soft boxes surround the turntable. The vehicle, floor and contact
+   shadows rotate together on the canvas. */
+#tideglide .showroom .stage{
+ background:
+ radial-gradient(ellipse 58% 44% at 50% 49%,#edf9e887,transparent 98%),
+ linear-gradient(180deg,#142e39 0%,#365764 23%,#638889 42%,#93aca6 54%,#58727a 68%,#334f5c 83%,#132f3b 100%);
+}
+#tideglide .stage>.bayArt{display:none}
+#tideglide .stage::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:
+ radial-gradient(ellipse 15% 72% at 8% 22%,#94ffe13a,transparent 80%),
+ radial-gradient(ellipse 17% 66% at 94% 24%,#fff2be32,transparent 80%),
+ linear-gradient(90deg,#0a1e2d63,transparent 14% 86%,#0c232f63),
+ radial-gradient(ellipse 70% 55% at 50% -18%,#d9faf961,transparent);
+}
+#tideglide .stage::after{
+ content:"";position:absolute;z-index:-1;pointer-events:none;inset:-6% 0 49%;
+ mask-image:linear-gradient(180deg,transparent,#000 37%,#000 69%,transparent);
+ background:linear-gradient(104deg,transparent 9%,#ddfff38c 9.3% 10.4%,transparent 10.6%),
+ linear-gradient(76deg,transparent 89.4%,#ffefd080 89.6% 90.7%,transparent 91%);
+ filter:blur(3px);
+}
+#tideglide .stage .orbitControls{background:#0a2637a8;backdrop-filter:blur(12px);border-color:#d5eee661}
+#tideglide .showroom .garageDrawer{
+ top:0;background:linear-gradient(145deg,#213c46ed,#102a34f5);
+ backdrop-filter:blur(22px) saturate(115%);color:#f6f0df;
+}
+#tideglide .garageDrawer .panelHead{
+ flex:none;background:linear-gradient(112deg,#122c36bc,#29474ab8);
+ border-bottom:1px solid #c0ece33b;padding:clamp(5px,1.12cqh,14px) clamp(10px,1.5cqw,27px);
+}
+#tideglide .garageDrawer .garageGrid{
+ --gap:clamp(6px,1cqh,14px);--cap:clamp(25px,4.9cqh,46px);
+ grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(clamp(94px,20cqh,215px),1fr);
+ gap:var(--gap);padding:var(--gap);align-content:start;overscroll-behavior:contain;scrollbar-color:#9dc0b5 transparent;
+}
+#tideglide .garageDrawer .garageGrid .choice{
+ position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) var(--cap);
+ min-height:0;gap:0;isolation:isolate;border:1px solid #aed8d333;
+ border-radius:3px 10px 3px 3px;background:#17353d;color:#fbf3da;
+}
+#tideglide .garageDrawer .garageGrid .thumb{
+ width:100%;height:100%;min-height:0;aspect-ratio:auto;
+ background:radial-gradient(ellipse 58% 56% at 50% 53%,#f3fcf064,transparent),
+ linear-gradient(#284756,#82a3a0 57%,#647f84 74%,#38515a);
+}
+#tideglide .garageDrawer .garageGrid .choiceName{
+ display:flex;align-items:center;justify-content:space-between;gap:4px;
+ min-height:0;overflow:hidden;padding:0 clamp(7px,.98cqw,17px);border-top:1px solid #daf5ed29;
+}
+#tideglide .garageDrawer .garageGrid .choiceName b{font-size:clamp(12px,1.18cqw,22px);white-space:nowrap}
+#tideglide .garageDrawer .garageGrid .choiceName small{font-size:clamp(9px,.83cqw,16px);color:#beded3;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#tideglide .garageDrawer .garageGrid .choice[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ffac6f;border-color:#ffad7b;background:#ffb57d;color:#172f36}
+#tideglide .garageDrawer .garageGrid .choice[aria-pressed=true] small{color:#443b31}
+#tideglide .garageDrawer .garageGrid .choice[aria-pressed=true] .thumb{background:radial-gradient(ellipse at 50% 62%,#fff0cfb8,transparent 77%),linear-gradient(#6f7e7e,#c9cabe 64%,#82969b 78%,#566e78)}
+#tideglide .garageDrawer .checked{width:23px;height:20px;border-radius:0 0 0 6px;background:#ffb57d}
+#tideglide .garageDrawer .checked svg{width:13px;height:13px}
+@container (min-aspect-ratio:1/1) and (max-aspect-ratio:2/1) and (min-height:530px){
+ #tideglide .garageDrawer .garageGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-aspect-ratio:1/1) or (max-height:530px){
+ #tideglide .showroom .stage{overflow:visible;z-index:3}
+ #tideglide .showroom .stage::after{top:0}
+ #tideglide .showroom .orbitControls{bottom:auto;top:calc(var(--car-head)*-.5);right:8px;transform:translateY(-50%)}
+ #tideglide .showroom .orbitControls button{width:29px;height:26px}
+ #tideglide .showroom .carBars{visibility:hidden}
+ #tideglide .showroom .garageDrawer{z-index:4}
+ #tideglide .garageDrawer .garageGrid{--gap:4px;--cap:clamp(19px,2.6cqh,24px);grid-auto-rows:minmax(63px,1fr)}
+ #tideglide .garageDrawer .panelHead{padding:1px 7px}
+ #tideglide .garageDrawer .panelHead h2{font-size:14px}
+ #tideglide .garageDrawer .garageGrid .choiceName{padding:0 5px}
+ #tideglide .garageDrawer .garageGrid .choiceName b{font-size:11px}
+ #tideglide .garageDrawer .checked{width:15px;height:13px}
+ #tideglide .garageDrawer .checked svg{width:10px;height:10px}
+}

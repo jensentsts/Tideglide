@@ -11,6 +11,62 @@ function battleFields(mesh,m,eye,t){
   if(trap){const y=f.wet?waterHeight(f.x,f.z,t,m.r.id):f.y-.26;cyl(mesh,f.x,y+.08,f.z,.29,1.13,.89,NAVY,12);cyl(mesh,f.x,y+.36,f.z,age>.42?.30:.09,.76,.19,colA,8);}
  }
 }
+// Rebuild flecks from the contact and the replay clock. A scrape describes
+// a moving source. Phase-lock the stream so new samples do not restart it.
+function roadContactFragments(a,t,lite,emit){
+ const h=a.hitSpot;if(!h||h.wet)return;
+ const age=t-h.t,scrape=!!h.scrape;
+ if(age<0||age>=(scrape?.26:.39))return;
+ const power=sat(h.strength??.45);if(!power)return;
+ const nx=h.nx||0,nz=h.nz||0,tx=-nz,tz=nx;
+ const along=clamp((h.vx||0)*tx+(h.vz||0)*tz,-76,76);
+ const stone=h.kind==='rock'||h.kind==='house'||h.kind==='stone';
+ const ice=h.kind==='floe'||h.kind==='ice';
+ const count=Math.ceil((scrape?9+power*33:9+power*36)*(lite||a.reduced?.44:1));
+ const rand=rng(63721+(a.slot||0)*977+(scrape?0:Math.round(h.t*120)*37));
+ const head=Math.min(age,.073);
+ for(let j=0;j<count;j++){
+  const phase=rand(),k=rand(),spread=rand(),weight=rand(),plume=rand();
+  const chip=stone?j%3!==1:ice||j%8===4;
+  const life=(scrape?.215:chip?.39:.30)*(.60+.4*k);
+  const u=scrape?age-head+mod(t-age+head+phase*life,life):age+.006-.042*phase*phase;
+  if(u<0||u>=life)continue;
+  const fade=1-smooth01((u/life-.46)/.54),energy=.28+.72*power;
+  // Resolve motion along the wall and into the lane independently.
+  const drift=(spread-.5)*energy*(scrape?5:22);
+  const kick=(.4+weight*weight*(scrape?3.8:11))*energy;
+  const up=(.55+plume*(scrape?8.1:8.0))*energy;
+  const drag=along*(scrape?-.22+.48*k:.18+.42*k)+drift;
+  const origin=scrape?along*(age-u)-Math.sign(along)*(.55+phase*.85):0;
+  const at=v=>{
+   const out=.035+kick*v,run=origin+drag*v;
+   return [h.x+nx*out+tx*run,h.y+v*(up-7.8*v),h.z+nz*out+tz*run];
+  };
+  const end=at(u),tail=at(Math.max(0,u-(.018+.042*phase)));
+  if(scrape){
+   const back=along*Math.min(u,.017+.041*phase);
+   tail[0]+=tx*back;tail[2]+=tz*back;
+  }
+  const size=energy*fade*(chip?.044+.086*phase:.012+.021*weight);
+  emit(end,tail,size,chip,stone,ice,phase,fade,u);
+ }
+}
+function roadContactMesh(mesh,a,t,lite,eye){
+ const h=a.hitSpot;if(!h||h.wet||t-h.t>=.39)return;
+ const tint=impactTint(h);
+ roadContactFragments(a,t,lite,(p,q,size,chip,stone,ice,phase,fade,u)=>{
+  if(chip){
+   const spin=phase*TAU+u*23,dx=Math.cos(spin)*size,dz=Math.sin(spin)*size;
+   const x=p[0],y=p[1],z=p[2],base=[x-dx,y-size*.58,z-dz],top=[x+dx,y+size,z+dz];
+   mesh.tri(base,top,[x+dz,y-size*.36,z-dx],tone(tint,.51+phase*.52));
+   mesh.tri(top,base,[x-dz,y+size*.21,z+dx],ice?CHALK:tone(tint,1.14));
+  }else{
+   const edge=mul(unit(cross(sub(p,q),eye?sub(eye,p):[0,1,0])),size);
+   const hot=stone?CHALK:phase>.5?[1.8,1.20,.27]:[1.56,.36,.06];
+   mesh.tri(sub(p,edge),add(p,edge),q,hot);
+  }
+ });
+}
 function contactInk(ctx,view,g,b,t){
  const wet=b.land<.35,ice=b.surface==='ice',fx=Math.sin(b.yaw),fz=-Math.cos(b.yaw),rx=-fz,rz=fx;
  const paint=(p,q,width,color)=>{
@@ -33,8 +89,39 @@ function contactInk(ctx,view,g,b,t){
  }
  const hit=g.hitSpot,age=hit?t-hit.t:1;
  if(!hit||age<0||age>=.32)return;
+ if(!hit.wet){
+  const scale=p=>view.h/(2*view.ty*Math.max(2,p.z));
+  const glow=(p,r,alpha,dust)=>{
+   if(p.z<1||r<1||alpha<.01||p.x<-r||p.x>view.w+r||p.y<-r||p.y>view.h+r)return;
+   const grad=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
+   grad.addColorStop(0,dust?'#f1dfbc':'#fffbe0');
+   grad.addColorStop(.34,dust?'#d8b990':'#ffab38');
+   grad.addColorStop(1,dust?'rgba(178,147,115,0)':'rgba(255,95,10,0)');
+   ctx.globalAlpha=alpha;ctx.fillStyle=grad;ctx.fillRect(p.x-r,p.y-r,r*2,r*2);
+  };
+  ctx.save();
+  const power=sat(hit.strength??.45);
+  if(hit.kind==='rail'&&power>.1&&!g.reduced){
+   const h=hit.scrape?Math.min(.073,age):0;
+   const p=project(view,[hit.x+h*(hit.vx||0),hit.y,hit.z+h*(hit.vz||0)]);
+   glow(p,scale(p)*(.14+.48*power),(.35+.55*power)*(1-smooth01((age-h)/.13)),false);
+  }
+  roadContactFragments(g,t,false,(end,tail,size,chip,stone,ice,phase,fade,u)=>{
+   const p=project(view,end),zoom=scale(p);
+   if(chip){
+    if(stone&&phase>.56&&!g.reduced)glow(p,zoom*(.22+u*1.54),.23*fade*power,true);
+    return;
+   }
+   const q=project(view,tail),w=clamp(size*zoom,.43,2.45);
+   ctx.globalAlpha=fade*(stone?.57:.92);
+   paint(p,q,w*1.77,stone?'#ddb17a':'#ff8326');
+   paint(p,q,w*.74,'#fffacd');
+  });
+  ctx.restore();return;
+ }
  for(let j=0;j<(g.reduced?5:12);j++){const angle=j*2.40,strength=2.3+hit.strength*(3+j%5),dx=strength*(Math.cos(angle)+.8*(hit.nx||0)),dz=strength*(Math.sin(angle)+.8*(hit.nz||0)),dy=2+j%4;
   const at=u=>project(view,[hit.x+dx*u,hit.y+dy*u-4.9*u*u,hit.z+dz*u]),p=at(age*.59),q=at(age+.027),w=clamp(view.h/Math.max(1,p.z)*.026,.55,2.45)*(1-age/.34);
-  paint(p,q,w,hit.wet?'#c7f9fd':'#ffad58');paint(p,q,w*.43,'#fff5ce');
+  const spark=hit.kind==='floe'?'#a4e6ff':hit.wet?'#c7f9fd':hit.kind==='rock'||hit.kind==='house'?'#dec8a6':'#ffad58';
+  paint(p,q,w,spark);paint(p,q,w*.43,'#fff5ce');
  }
 }

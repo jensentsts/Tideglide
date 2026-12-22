@@ -23,6 +23,28 @@ function aceForkTime(a,b){
  const gain=speedOn(false,b.end-b.start)-speedOn(true,b.length);
  cache.set(key,gain);return gain;
 }
+// An optional ramp is only useful if the car can straighten out before
+// the next bend. Once airborne neither braking nor drift can make that turn.
+function rampApproach(a,q,lane,lead){
+ const {r,b}=a;
+ if(!a.mechanisms||b.flight||b.rampId>=0||q.line!==MAIN_LINE)return lane;
+ for(const f of r.world.ramps){
+  const d=trackDelta(f.s,a.progress,r);
+  if(f.line!==q.line||d< -rampRun/2||d>lead+56||r.flights.some(j=>Math.abs(j.ramp-f.s)<2))continue;
+  // A nitro exit can still arrive before the lip. Use its plausible speed
+  // throughout the approach so a brief coast never cancels the avoidance.
+  const v=Math.max(b.speed,1.5*lerp(a.model.water,a.model.land,b.land));
+  const rise=v*rampRise/rampRun;
+  const range=v*(rise+Math.sqrt(rise*rise+2*9.81*rampRise))/9.81;
+  const landing=r.at(f.s+rampRun*.5+range+v*.42);
+  const miss=Math.abs((landing.z-f.z)*f.fx-(landing.x-f.x)*f.fz);
+  if(miss<landing.w*.58&&Math.abs(wrap(landing.yaw-f.yaw))<.32)continue;
+  const side=Math.sign(f.lane),clearance=Math.min(side*lane,Math.abs(f.lane)-7.6);
+  a.ai.obstacleAhead=true;
+  return lerp(lane,side*clearance,smooth01((lead+56-d)/34));
+ }
+ return lane;
+}
 function aceApproach(a,line,lead){
  const b=a.b,r=a.r,s=a.progress,close=readLine(r,lookAhead(r,s,1,line));
  // Beyond the braking point a slow apex no longer caps the speed at the current station.
@@ -53,7 +75,7 @@ function aceControls(a,m,q,guide,plan,err,following,precision,lineUp,blind){
  const room=!precision&&heading<.65&&!brake&&limit>b.speed-1.0&&!b.flight;
  // Short bursts exploit the real spool-up; coast at overspeed and save charge for corner exits.
  const pulse=now>(ai.pulseEnd||0)+.18&&b.speed<modelCap*(a.energy>.60?1.50:1.44);
- if(room&&blind<.5&&(pulse||ai.urgent)&&a.energy>(ai.urgent?.038:.105)&&a.miniTimer<.12&&a.turbo<.04){
+ if(room&&blind<.5&&(pulse||ai.urgent)&&a.energy>=(a.nitroOn?.04:nitroIgnition)&&a.miniTimer<.12&&a.turbo<.04){
   ai.pulseEnd=now+Math.min(a.energy/.32-.13,b.speed<modelCap*1.15?.76:.54);
  }
  const boost=!brake&&blind<.52&&a.energy>.012&&

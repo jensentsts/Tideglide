@@ -9,11 +9,13 @@ function livingCoast(m,g,k,t,b){
    previous=[top,bottom];
   }
  }
- for(const flock of world.flocks){
+ if(g.r.revision<8)for(const flock of world.flocks){
   if((flock.x-b.x)**2+(flock.z-b.z)**2>180*180)continue;
+  const distance=Math.hypot(flock.x-b.x,flock.z-b.z);
+  const flee=smooth01((60-distance)/37)*sat((b.speed-6)/23);
   for(let i=0;i<4;i++){
-   const a=t*.17+flock.phase+i*.21,x=flock.x+Math.sin(a)*(9+i*1.4),z=flock.z+Math.cos(a)*(10+i*1.1),y=flock.h+i*.61+.53*Math.sin(a*2+i);
-   const flap=.19+.36*Math.sin(t*4.6+i*1.8),rt=[Math.sin(a),0,Math.cos(a)],f=[Math.cos(a),0,-Math.sin(a)],p=[x,y,z];
+   const a=t*.17+flock.phase+i*.21,x=flock.x+Math.sin(a)*(9+i*1.4+flee*6),z=flock.z+Math.cos(a)*(10+i*1.1+flee*6),y=flock.h+i*.61+.53*Math.sin(a*2+i)+flee*(7+i);
+   const flap=.19+.36*Math.sin(t*4.6+i*1.8)+.17*flee*Math.sin(t*11+i),rt=[Math.sin(a),0,Math.cos(a)],f=[Math.cos(a),0,-Math.sin(a)],p=[x,y,z];
    for(const side of [-1,1]){
     const elbow=add(add(p,mul(rt,side*.63)),[0,flap,0]),tip=add(add(add(p,mul(rt,side*1.26)),mul(f,-.25)),[0,flap*1.3-.16,0]);
     m.tri(add(p,mul(f,.19)),add(p,mul(f,-.22)),elbow,CHALK);
@@ -21,8 +23,9 @@ function livingCoast(m,g,k,t,b){
    }
   }
  }
- for(const reef of world.rocks){
+ for(const reef of world.coastalRocks||world.rocks){
   if((reef.x-b.x)**2+(reef.z-b.z)**2>90*90)continue;
+  if(reef.propKey&&g.meet?.roadState?.changed.get(reef.propKey)?.broken)continue;
   const waves=.55+.45*Math.sin(t*1.15+reef.seed);
   for(let j=1;j<reef.rings.length;j+=2){
    const a=reef.rings[j-1][0],d=reef.rings[j][0];
@@ -33,6 +36,7 @@ function livingCoast(m,g,k,t,b){
 }
 function contactShadows(mesh,g,b){
  if(!g.meet)return;
+ propShadows(mesh,g,b);
  for(const a of g.meet.racers){
   const car=a===g?b:a.b,clearance=car.y-car.floor;
   if(!visibleRacer(a)||car.land<.45||clearance>3.2||Math.hypot(car.x-b.x,car.z-b.z)>95)continue;
@@ -49,42 +53,105 @@ function contactShadows(mesh,g,b){
   }
  }
 }
+// The loaded chine pushes water sideways. Roll up the crest as a series of
+// short tongues that fall back onto a single, much lower trough.
 function driftWake(history,model,now,surface,quad){
- let previous=null,lastSide=0;
+ let prior=null;
  for(const s of history){
-  const age=Math.max(0,now-s.t),side=-Math.sign(s.slip),load=smooth01((Math.abs(s.slip)-.12)/.78)*s.slide*sat((s.speed-5)/21)*s.wet;
-  if(load<.04||age>.78){previous=null;continue;}
-  const yaw=motionHeading(s),fx=Math.sin(yaw),fz=-Math.cos(yaw),outX=-fz*side,outZ=fx*side;
-  const sx=s.x-.97*model.length*fx,sz=s.z-.97*model.length*fz,fade=1-smooth01((age-.20)/.55);
-  const chop=.87+.18*Math.sin(s.t*23+side)+.11*Math.sin(s.t*39.5),width=load*(1.9+age*3.8)*fade;
-  const height=load*(.62+2.53*Math.sin(PI*sat(age/.46))**.78)*fade*chop;
-  const port=model.width*.97+age*(4.6+8.6*load),ink=fade*s.wet*smooth01(load*2.5);
-  const point=(across,up,a,band,kind)=>surface(sx+outX*(port+across),sz+outZ*(port+across),a,band,kind,up+.055);
-  const face=[point(-width*.40,0,ink*.56,-.95,3),point(.18*width,height*.64,ink*.84,-.13,3),point(.48*width,height,ink,.76,3)];
-  const crest=[point(.35*width,height*.88,ink*.68,-.86,4),point(.54*width,height*1.02,ink,0,4),point((.73+.19*chop)*width,height*(.60+.15*chop),ink*.45,.94,4)];
-  if(previous&&side===lastSide)for(const [strip,old] of [[face,previous[0]],[crest,previous[1]]])for(let j=0;j<2;j++)quad(old[j],old[j+1],strip[j+1],strip[j]);
-  previous=[face,crest];lastSide=side;
- }
-}
-function sternPlumes(history,model,now,surface,quad){
- for(const side of [-1,1]){
-  let last=null;
-  for(const s of history){
-   const age=Math.max(0,now-s.t),flow=sat((s.speed-3)/24),load=flow*s.wet;
-   if(age>.70||load<.08){last=null;continue;}
-   const thrust=Math.max(s.jet,s.accel||0),out=Math.max(0,-side*s.slip),yaw=motionHeading(s),fx=Math.sin(yaw),fz=-Math.cos(yaw),rx=-fz,rz=fx;
-   const travelX=Math.sin(s.travel),travelZ=-Math.cos(s.travel),along=-2.18*model.length-age*(1.4+1.6*thrust);
-   const flowX=travelX*s.speed*.26*age,flowZ=travelZ*s.speed*.26*age,spread=.64*model.width+age*(2.1+out*3.6+thrust*1.6);
-   const x=s.x+fx*along+rx*side*spread+flowX,z=s.z+fz*along+rz*side*spread+flowZ;
-   const ripple=Math.sin(s.t*19.5+side*.85)*.12+Math.sin(s.t*37.7-side*2)*.065,launch=3.85+flow*.85+thrust*2.7+out*1.1;
-   const height=.055+Math.max(0,age*(launch-8.65*age))*(1+ripple),wide=(.24+age*(1.05+1.35*thrust))*(1+ripple);
-   const fade=smooth01((.70-age)/.36),ink=load*fade*(.78+.28*thrust),p=(w,h,a,v)=>surface(x+rx*side*w,z+rz*side*w,a,v,2,h);
-   const row=[p(-wide,.06+height*.37,ink*.48,-1),p(-wide*.12,height,ink,0),p(wide*.67,height*(.71+ripple*.4),ink*.75,.53),p(wide,.06+height*.23,ink*.30,1)];
-   if(last)for(let j=0;j<3;j++)quad(last[j],last[j+1],row[j+1],row[j]);last=row;
+  const age=Math.max(0,now-s.t),side=-Math.sign(s.slip);
+  const load=smooth01((Math.abs(s.slip)-.12)/.78)*s.slide*sat((s.speed-5)/21)*s.wet;
+  if(load<.04||age>.72){prior=null;continue;}
+  const yaw=motionHeading(s),fx=Math.sin(yaw),fz=-Math.cos(yaw);
+  const path=turn(yaw,s.travel??yaw,smooth01(age/.40)*.70),outX=Math.cos(path)*side,outZ=Math.sin(path)*side;
+  const sx=s.x-.91*model.length*fx,sz=s.z-.91*model.length*fz;
+  const phase=s.t*28+side,noise=.35*Math.sin(phase)+.25*Math.sin(phase*2.61)+.40*Math.cos(phase*1.33);
+  const fade=1-smooth01((age-.14)/.55),a=fade*load;
+  const width=(1.1+age*2.9)*(.72+.43*a),port=model.width*1.10+age*(4.2+5.3*load);
+  const crest=a*3.56*Math.sin(PI*sat((age+.025)/.55))**.82*(.84+.23*noise);
+  const hill=a*(.27+.61*Math.sin(PI*sat(age/.58)))*(.88+.23*noise);
+  const point=(d,h,ink,u,kind)=>surface(sx+outX*(port+d*width),sz+outZ*(port+d*width),a*ink,u,kind,h+.049);
+  const face=[point(-.86,0,.12,-1,3),point(-.27,.66*hill,.62,-.47,3),
+   point(.07,hill,.88,.11,3),point(.58,.21*hill,.17,.7,3),point(.83,0,0,1,3)];
+  const crestTop=hill*(1.18+.22*noise);
+  const lip=[point(-.21,.69*hill,.52,-1,4),point(.07,hill,.94,-.49,4),
+   point(.24+.09*noise,crestTop,.93,.17,4),point(.37+.21*noise,crestTop*.86,.38,.79,4),
+   point(.54+.24*noise,crestTop*.43,0,1,4)];
+  if(prior&&side===prior.side&&s.t-prior.t<.23){
+   for(const [strip,old] of [[face,prior.face],[lip,prior.lip]])
+    for(let j=1;j<strip.length;j++)quad(old[j-1],old[j],strip[j],strip[j-1]);
   }
+  // Separated fragments keep moving out after the lip falls. Do not join
+  // them across samples: a turn would otherwise stretch them into a wall.
+  if(crest>hill*1.3){
+   for(let i=0;i<4;i++){
+    const jitter=Math.sin(phase*9.74+i*3.8),offset=Math.cos(phase*6.3+i*1.17);
+    const high=lerp(hill,crest,.54+.32*jitter),span=.04+.065*(offset+1);
+    const px=sx+outX*(port+(.15+.44*jitter)*width)+fx*offset*.55;
+    const pz=sz+outZ*(port+(.15+.44*jitter)*width)+fz*offset*.55;
+    const point=(up,along,u,opacity)=>{
+     const spread=(up-high)*age*1.85;
+     return surface(px+fx*along+outX*spread,pz+fz*along+outZ*spread,a*opacity,u,4,up);
+    };
+    quad(point(high-.21,0,-.85,.05),point(high,-span,.09,.78),
+     point(high+span*1.7,0,.76,.24),point(high,span,.09,.81));
+   }
+  }
+  prior={face,lip,side,t:s.t};
  }
 }
-
+// Reconstruct the wash on the surface from the direction and speed at the
+// instant each sample was shed. Never bridge a flight, reversal or rescue.
+// Vertex layout: opacity, cross-section coordinate, material, age, side.
+function breakingWake(history,model,now,id,quad,rival,coarse){
+ let last=null,prior=null,onset=0;
+ const section=coarse?[-1,0,1]:[-1,-.57,-.17,.12,.34,.57,1];
+ const wash=coarse?[-1,0,1]:[-1,-.47,0,.47,1];
+ const join=(a,b)=>{for(let i=1;i<a.length;i++)quad(a[i-1],a[i],b[i],b[i-1]);};
+ for(const s of history){
+  const age=now-s.t,flow=sat((s.speed-1.5)/24);
+  if(age<0||age>2.26||s.wet<.09||!flow){last=null;continue;}
+  if(!last||prior.reverse!==s.reverse||s.t-prior.t>.32||
+     Math.hypot(s.x-prior.x,s.z-prior.z)>2+Math.max(s.speed,prior.speed)*(s.t-prior.t)*1.35){
+   last=null;onset=s.t;
+  }
+  const power=s.wet*flow,fade=smooth01((2.26-age)/1.79)*smooth01((s.t-onset)/.13);
+  const thrust=Math.max(s.jet,s.accel),ink=power*fade*(rival?.64:1);
+  const yaw=motionHeading(s),fx=Math.sin(yaw),fz=-Math.cos(yaw);
+  const path=turn(yaw,s.travel,smooth01(age/.33)),rx=Math.cos(path),rz=Math.sin(path);
+  const sx=s.x-fx*model.length*1.94,sz=s.z-fz*model.length*1.94;
+  const wave=Math.sin(s.t*13.7+.8)+.38*Math.sin(s.t*26.3-1.1);
+  const near=smooth01((.71-age)/.66);
+  const point=(x,z,h,a,u,kind,side)=>[x,waterHeight(x,z,now,id)+.032+h,z,a,u,kind,age,side];
+  // The propeller leaves a dense, aerated boil that widens into scattered islands of foam.
+  const half=(.63+.59*flow+.32*thrust+age*(1.88+.72*flow))*(1+.08*wave);
+  const churn=wash.map(u=>{
+   const port=u*half+age*(.22*wave+.51*s.slip),aft=.24+age*.72;
+   const bubble=near*power*(.09+.10*thrust)*(.84+.22*wave)*(1-Math.abs(u));
+   return point(sx+rx*port-fx*aft,sz+rz*port-fz*aft,bubble,
+    ink*(.58+.19*near+.10*thrust)*(1-.29*Math.abs(u)),u,12,0);
+  });
+  const bands=[churn];
+  // Two asymmetric, outward travelling shoulders. The leading edge rises
+  // sharply. The broken water on the inside takes longer to settle.
+  for(const side of [-1,1]){
+   const outside=Math.max(0,-side*s.slip),inside=Math.max(0,side*s.slip);
+   const beat=Math.sin(s.t*16+side*1.7)+.6*Math.sin(s.t*34.7-side);
+   const push=2.45+.137*s.speed+1.8*outside+.64*thrust;
+   const radius=1.15*model.width+age*push*(1-.073*age)+.077*beat;
+   const width=(.68+.84*flow+.61*outside+age*1.22)*(.98+.10*beat);
+   const start=smooth01(age/.106);
+   const lift=(.12+.16*near+.07*thrust)*power*fade*start*(1+outside*.6)*(.91+.29*beat);
+   const strength=ink*(1-.52*inside+.28*outside)*(.88+.085*beat)*start;
+   const x=s.x-fx*model.length*.72,z=s.z-fz*model.length*.72;
+   bands.push(section.map(u=>{
+    const d=side*(radius+u*width),roll=Math.max(0,1-Math.abs(u-.09)*(u>.09?2.75:1.15));
+    return point(x+rx*d,z+rz*d,lift*roll*roll,strength,u,11,side);
+   }));
+  }
+  if(last)for(let j=0;j<bands.length;j++)join(last[j],bands[j]);
+  last=bands;prior=s;
+ }
+}
 // Dual cells of an icosphere. Every car shares the same unit shell and edge topology.
 function buildShieldCells(){
  const phi=(1+Math.sqrt(5))/2,verts=[];
@@ -135,7 +202,61 @@ function drawShield(mesh,racer,pose,t,eye,distant){
   }
  }
 }
+function vortexMist(out,id,t,eye,reduced){
+ const v=nearbyWhirl(eye[0],eye[2],t,id,138);
+ if(!v?.spin)return;
+ const range=Math.hypot(eye[0]-v.x,eye[2]-v.z),far=smooth01((range-40)/63);
+ const n=reduced?42:Math.round(205-97*far);
+ for(let i=0;i<n;i++){
+  const seed=mod(i*.618034,1),life=.66+seed*.60,age=mod(t+i*.372,life);
+  const u=age/life,scatter=Math.sin(i*17.273),mist=i%4===0;
+  const r=.43+.36*seed-.31*u,th=(i%3)*TAU/3+v.spin*(v.angle+2.73*Math.log(r+.18)+.64*u+.26*scatter);
+  const cx=Math.cos(th),cz=Math.sin(th),x=v.x+cx*v.radius*r,z=v.z+cz*v.radius*r;
+  const arc=(2.32+v.power*2.34)*(.78+.30*scatter),inward=.31*v.radius/life;
+  const size=mist?.46+.47*v.power:.036+.069*seed;
+  out.push({x,z,y:waterHeight(x,z,t,id)+.24+4*arc*u*(1-u),vx:-cz*v.spin*8-cx*inward,vy:4*arc*(1-2*u)/life,vz:cx*v.spin*8-cz*inward,
+   r:size*(1+.62*far)*smooth01((138-range)/24),phase:seed,age,life,mist});
+ }
+}
+function whirlBreakers(v,t,surface,quad,distant){
+ const n=distant?28:53,section=distant?[-1,-.26,.23,1]:[-1,-.47,0,.38,1];
+ // Positive log pitch draws each breaker toward the eye of the whirl.
+ for(let arm=0;arm<3;arm++){
+  let last;
+  for(let j=0;j<=n;j++){
+   const u=.12+.96*j/n;
+   const wave=Math.sin(26*u+t*4.1+arm)+.67*Math.sin(43*u+t*2.7+arm*2);
+   const th=arm*TAU/3+v.spin*(v.angle+2.73*Math.log(u+.18)+.054*wave);
+   const dx=Math.cos(th),dz=Math.sin(th),fade=smooth01((u-.12)/.17)*smooth01((1.08-u)/.39);
+   const width=(.54+u*1.29)*(.97+.16*wave),ink=(.84+.16*v.power)*fade;
+   const lift=(1.29+1.23*v.power)*(.66+.19*wave)*fade;
+   const row=section.map(k=>{
+    const roll=1-k*k,r=u*v.radius+k*width-.26*lift*roll;
+    const p=surface(v.x+dx*r,v.z+dz*r,ink,k,11,.076+lift*roll);
+    p[6]=u*.56;p[7]=v.spin;return p;
+   });
+   if(last)for(let i=1;i<row.length;i++)quad(last[i-1],last[i],row[i],row[i-1]);
+   last=row;
+  }
+ }
+ // The mint shoal moves along the tangent that carries an approaching boat.
+ let last;
+ const steps=distant?15:27;
+ for(let j=0;j<=steps;j++){
+  const a=1.91*(j/steps-.5),fade=smooth01((.955-Math.abs(a))/.36);
+  const dx=v.fx*Math.sin(a)+v.fz*v.spin*Math.cos(a),dz=v.fz*Math.sin(a)-v.fx*v.spin*Math.cos(a);
+  const phase=a*11.3-t*10.4,crest=.5+.5*Math.cos(phase);
+  const row=[-1,0,1].map(k=>{
+   const r=v.radius*(.78+k*.135+.022*Math.sin(phase*.5));
+   const p=surface(v.x+dx*r,v.z+dz*r,fade*(.62+.38*crest),k,13,.15+fade*(.17+.24*crest)*(1-Math.abs(k)));
+   p[6]=crest;p[7]=v.spin;return p;
+  });
+  if(last)for(let i=1;i<3;i++)quad(last[i-1],last[i],row[i],row[i-1]);
+  last=row;
+ }
+}
 function vortexFoam(f,t,id,surface,quad,distant){
+ if(f.spin){whirlBreakers(f,t,surface,quad,distant);return;}
  const n=distant?20:36,arms=distant?3:5;
  for(let arm=0;arm<arms;arm++){
   let last=null;const offset=arm*TAU/arms+Math.sin(arm*7.78)*.12;
@@ -149,22 +270,43 @@ function vortexFoam(f,t,id,surface,quad,distant){
   }
  }
 }
-function bowWaveSheet(boat,model,now,id,segments,quad){
+// Each short stroke has its own signed local coordinates, seed and soft
+// boundary. A stroke never shares vertices with another crest or frame.
+function foamStroke(quad,x,z,dx,dz,r,w,ink,seed,level,rise=0){
+ const tip=(u,v)=>{
+  const px=x+dx*r*u-dz*w*v,pz=z+dz*r*u+dx*w*v;
+  return [px,level(px,pz)+u*rise,pz,ink,seed,5,u,v];
+ };
+ quad(tip(-1,-1),tip(1,-1),tip(1,1),tip(-1,1));
+}
+function bowWaveSheet(boat,model,now,id,segments,quad,displaced=true){
+ const surface=(x,z)=>waterHeight(x,z,now,id)+.026+(displaced?pressureLift(boat,model,x,z):0);
  for(const sign of [-1,1]){
-  const flow=bowFlow(boat,model,sign,now);if(!flow)continue;
-  let last=null;
-  for(let i=0;i<=segments;i++){
-   const u=i/segments,s=bowSection(flow,u);
-   const base=waterHeight(s.x,s.z,now,id),lip=waterHeight(s.x+s.dx,s.z+s.dz,now,id);
-   const point=(spread,rise,ink)=>{
-    const wash=lerp(base,lip,spread);
-    return [s.x+s.dx*spread,wash+.043+s.height*rise,s.z+s.dz*spread,s.ink*ink,spread,5,u,sign];
-   };
-   // The outer lip turns over and falls. The surface under the roll stays translucent.
-   const row=[point(0,.025,.69),point(.32,.25,.78),point(.64,.77,.91),
-    point(.83,1,1),point(.97,.90+.07*s.roll,.92),point(1.10+.13*s.roll,.48+.22*s.roll,.17)];
-   if(last)for(let j=0;j<row.length-1;j++)quad(last[j],last[j+1],row[j+1],row[j]);
-   last=row;
+  const f=bowFlow(boat,model,sign,now);if(!f)continue;
+  // Index packets by their emission time. Each follows the hull aft once,
+  // then disappears. Left and right have independent timings and breaking.
+  const clock=now*(sign<0?4.32:4.61)*segments+sign*5.3;
+  const rx=-sign*f.fz,rz=sign*f.fx;
+  for(let j=0;j<segments;j++){
+   const stamp=Math.floor(clock)-j,age=(clock-stamp)/segments;
+   const random=rng(Math.imul(stamp,0x9e3779b1)+sign*167763);
+   const u=.12+random()*.31+(.34+random()*.25)*age,s=bowSection(f,u);
+   const ink=s.ink*smooth01(age/.12)*smooth01((1-age)/.45);
+   if(ink<.012)continue;
+   const slip=.20+.64*random()+age*(.33+.39*random());
+   const centerX=s.x+s.dx*slip,centerZ=s.z+s.dz*slip;
+   const peel=.15+.47*random()+.48*age,stretch=1/Math.hypot(peel,1);
+   const dx=(rx*peel-f.fx)*stretch,dz=(rz*peel-f.fz)*stretch;
+   const size=(.62+.52*f.load)*(.82+.34*random());
+   // The dense head leaves a few smaller strings of bubbles in its lee.
+   const count=segments<12?3:5;
+   for(let k=0;k<count;k++){
+    const lag=(random()-.6)*.5,spread=(random()-.5)*(.35+.51*age);
+    const x=centerX+dx*lag+rx*spread,z=centerZ+dz*lag+rz*spread;
+    const r=size*(k?.09+.21*random():.23+.17*random());
+    const w=r*(.26+.47*random());
+    foamStroke(quad,x,z,dx,dz,r,w,ink*(.74+.39*random()),random(),surface);
+   }
   }
  }
 }
@@ -180,7 +322,8 @@ function wakeMesh(g,b,k,t,menu,eye,lite=false){
    for(let j=0;j<3;j++){if(p[j]<m.bounds[j])m.bounds[j]=p[j];if(p[j]>m.bounds[j+3])m.bounds[j+3]=p[j];}
   }
  };
- const vortex=courseWhirls[id];if(vortex&&g.mechanisms){const distance=Math.hypot(eye[0]-vortex.x,eye[2]-vortex.z);if(distance<135)vortexFoam(vortex,t,id,surface,quad,distance>56);}
+ const vortex=nearbyWhirl(eye[0],eye[2],t,id,144);
+ if(vortex&&g.mechanisms)vortexFoam(vortex,t,id,surface,quad,lite||Math.hypot(eye[0]-vortex.x,eye[2]-vortex.z)>61);
  const racers=g.meet?g.meet.racers:[g],focus=g.meet?.spectatorEye||b,alpha=sat(1-(g.seaTime-t)/STEP);
  for(const racer of racers){
   if(g.meet&&!visibleRacer(racer))continue;
@@ -188,33 +331,20 @@ function wakeMesh(g,b,k,t,menu,eye,lite=false){
   if(distance>85)continue;
   const distant=distance>48,boat=racer===g?b:competitorPose(racer,alpha);
   const model=racer.model,rival=racer!==g,stride=rival?(distant?3:2):1,w=[];
-  for(let i=Math.max(0,racer.wake.length-(rival?30:67));i<racer.wake.length;i+=stride)w.push(racer.wake[i]);
+  for(let i=Math.max(0,racer.wake.length-(rival?31:70));i<racer.wake.length;i+=stride)w.push(racer.wake[i]);
   if(w.length&&w.at(-1).t>t)w.pop();
   if(w.length&&t>w.at(-1).t+.001)w.push(wakeSample(boat,t,racer.wetness));
-  if(!distant){
-   driftWake(w,model,t,surface,quad);sternPlumes(w,model,t,surface,quad);
-  }
-  for(const sign of distant?[-1,1]:[-1,1,0]){
-   let last=null;
-   for(const s of w){
-    const age=Math.max(0,t-s.t),sp=sat((s.speed-1.8)/24),fade=sat(1-age/2.15);
-    if(!sp||!fade||s.wet<.10){last=null;continue;}
-    const yaw=motionHeading(s),fx=Math.sin(yaw),fz=-Math.cos(yaw),bearing=turn(yaw,s.travel,smooth01(age/.40)),rx=Math.cos(bearing),rz=Math.sin(bearing);
-    const outside=Math.max(0,-sign*s.slip),chop=Math.sin(s.t*19+sign*2.7)+.42*Math.sin(s.t*37-.4);
-    const spread=sign*age*(2.30+.135*s.speed+1.65*outside+1.35*s.jet)+chop*(.045+age*(sign?.15:.32));
-    const x=s.x-fx*(sign?1.0:2.22)*model.length-fz*sign*model.width+rx*spread,z=s.z-fz*(sign?1.0:2.22)*model.length+fx*sign*model.width+rz*spread;
-    const width=(sign?.25+age*.49+outside*.30:.70+1.0*s.jet+age*1.24)*sp*(1+.16*chop);
-    const ink=fade**.76*sp*s.wet*(sign?.82+.19*outside:.76+.36*s.jet)*(.92+.085*chop),kind=sign?1:0;
-    const p=surface(x-rx*width,z-rz*width,ink,-1,kind),q=surface(x+rx*width,z+rz*width,ink,1,kind);
-    if(last)quad(last[0],last[1],q,p);last=[p,q];
-   }
-  }
+  breakingWake(w,model,t,id,quad,rival,rival||lite);
+  // Only the wake connects successive samples. Propeller spray is made of
+  // individual ballistic drops, without a second raised ribbon in the air.
+  if(!distant&&(!rival||distance<32))driftWake(w,model,t,surface,quad);
   if(distant)continue;
   const eyeDistance=Math.hypot(eye[0]-boat.x,eye[1]-boat.y,eye[2]-boat.z);
   if(eyeDistance>85)continue;
   const coarse=rival||lite||eyeDistance>32;
+  contactSpray(racer,t,quad,coarse);
   thrustSurface(racer,w,t,id,quad);
-  if(!boat.flight&&boat.land<.75)bowWaveSheet(boat,model,t,id,coarse?8:16,quad);
+  if(!boat.flight&&boat.land<.75)bowWaveSheet(boat,model,t,id,coarse?9:32,quad,!rival&&!lite);
   thrustPlumes(racer,boat,t,quad,coarse);
   exhaustTracers(racer,w,t,eye,quad,coarse);
  }

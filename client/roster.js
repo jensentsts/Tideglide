@@ -1,7 +1,25 @@
 let editingRival=null,crewPage=0;
 const fieldControl=$('.fieldControl'),fieldNumber=$('#tg-players'),fieldRangeInput=$('.fieldRange'),crewPages=$('.crewPages');
+// Difficulty applies to every computer driver, including the first seat in spectator mode.
+const difficultyLabel=document.createElement('span'),difficultyControl=document.createElement('div');
+difficultyLabel.id='tg-bot-label';difficultyLabel.innerHTML=icon('tune')+'电脑难度';
+difficultyControl.className='botDifficulty';difficultyControl.setAttribute('role','group');
+difficultyControl.setAttribute('aria-labelledby',difficultyLabel.id);
+difficultyControl.setAttribute('aria-description','按各车手的等级调整驾驶表现');
+difficultyControl.innerHTML=Object.entries(botDifficulties).map(([value,label],i)=>
+ '<button type="button" data-difficulty="'+value+'"><i aria-hidden="true" style="--bars:'+(i+1)+'"></i>'+label+'</button>').join('');
+fieldControl.append(difficultyLabel,difficultyControl);
+difficultyControl.addEventListener('click',event=>{
+ const button=event.target.closest('button');
+ if(!button||mode!=='menu'||sceneChange||activeSheet!==2||editingRival!==null||difficultyControl.hidden)return;
+ const choice=normalizeDifficulty(button.dataset.difficulty);
+ if(choice===options.difficulty)return;
+ options.difficulty=choice;storeSettings(options);paintMenu();sounds.cue('select');
+});
 function paintFieldControl(rule){
  const [min,max]=fieldRange(FORMATS[format]);fieldControl.dataset.fixed=String(min===max);
+ difficultyLabel.hidden=difficultyControl.hidden=rule.grid===1&&!options.homeDriver;
+ for(const button of difficultyControl.children)button.setAttribute('aria-pressed',String(button.dataset.difficulty===options.difficulty));
  for(const input of [fieldNumber,fieldRangeInput]){input.min=min;input.max=max;input.disabled=min===max;input.value=rule.grid;}
  fieldRangeInput.style.setProperty('--seats',100*(rule.grid-min)/(max-min||1)+'%');
  fieldControl.querySelector('[data-do=fewerSeats]').disabled=rule.grid<=min;

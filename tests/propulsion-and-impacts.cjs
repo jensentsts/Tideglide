@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const {catalog, manifest, read} = require('../server/assets.cjs');
-const source = [...manifest.engine, 'src/render/propeller.js', 'src/render/vehicles.js','src/render/software.js'].map(read).join('\n');
+const source = [...manifest.engine, 'src/render/propeller.js', 'src/render/coachwork.js', 'src/render/racing-parts.js', 'src/render/wheel-wells.js', 'src/render/vehicles.js','src/render/software.js'].map(read).join('\n');
 const e = new Function('TideData', source + '\nreturn {STEP,VEHICLES,courses,FORMATS,makeMeet,tickMeet,traffic,vehicleContact,solveContact,yawInverse,freshTrial,advance,seaAt,waterline,hydrostatics,vehicleMesh,drawVehicleParts,IDENTITY,Mesh,solidFaces};')(catalog());
 const close = (a,b,tolerance=1e-8) => assert.ok(Math.abs(a-b)<tolerance, a+' / '+b);
 const dot = (a,b) => a[0]*b[0]+a[1]*b[1];
